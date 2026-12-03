@@ -312,26 +312,112 @@ if (!function_exists('is_realm_allowed')) {
 	}
 }
 
+$GLOBALS['__test_messages'] = array();
+
 if (!function_exists('raise_message')) {
-	function raise_message($id, $text = '', $level = 0) {
+	function raise_message($message_id, $message = '', $message_level = 0) {
+		$GLOBALS['__test_messages'][] = array('id' => $message_id, 'message' => $message, 'level' => $message_level);
+	}
+}
+
+if (!function_exists('api_user_realm_auth')) {
+	function api_user_realm_auth($filename = '') {
+		$GLOBALS['__test_realm_checks'][] = $filename;
+
+		return maint_test_next('api_user_realm_auth', true);
+	}
+}
+
+if (!function_exists('db_fetch_insert_id')) {
+	function db_fetch_insert_id($db_conn = false) {
+		return maint_test_next('db_fetch_insert_id', 0);
+	}
+}
+
+if (!function_exists('date_time_format')) {
+	function date_time_format() {
+		return 'Y-m-d H:i:s';
+	}
+}
+
+/*
+ * Same acceptance rules as core: a serialized array of numeric (or empty)
+ * scalars, no objects; anything else is false.
+ */
+if (!function_exists('sanitize_unserialize_selected_items')) {
+	function sanitize_unserialize_selected_items($items) {
+		if ($items == '') {
+			return false;
+		}
+
+		$unstripped = stripslashes($items);
+
+		if (!preg_match('/^a:[0-9]+:{/', $unstripped) || preg_match('/(^|;|{|})O:\+?[0-9]+:"/', $unstripped)) {
+			return false;
+		}
+
+		$items = unserialize($unstripped, array('allowed_classes' => false));
+
+		if (!is_array($items)) {
+			return false;
+		}
+
+		foreach ($items as $item) {
+			if (is_array($item) || (!is_numeric($item) && $item != '')) {
+				return false;
+			}
+		}
+
+		return $items;
+	}
+}
+
+/*
+ * Request helpers keep core's signatures. A queued value wins; otherwise they
+ * read $_REQUEST the way core does, and get_filter_request_var() throws where
+ * core would stop the request with die_html_input_error().
+ */
+if (!function_exists('isset_request_var')) {
+	function isset_request_var($variable) {
+		return isset($_REQUEST[$variable]);
 	}
 }
 
 if (!function_exists('get_request_var')) {
-	function get_request_var($name) {
-		return maint_test_next('get_request_var:' . $name, '');
+	function get_request_var($name, $default = '') {
+		return maint_test_next('get_request_var:' . $name, $_REQUEST[$name] ?? $default);
 	}
 }
 
 if (!function_exists('get_nfilter_request_var')) {
-	function get_nfilter_request_var($name) {
-		return maint_test_next('get_nfilter_request_var:' . $name, '');
+	function get_nfilter_request_var($name, $default = '') {
+		return maint_test_next('get_nfilter_request_var:' . $name, $_REQUEST[$name] ?? $default);
 	}
 }
 
 if (!function_exists('get_filter_request_var')) {
-	function get_filter_request_var($name) {
-		return maint_test_next('get_filter_request_var:' . $name, '');
+	function get_filter_request_var($name, $filter = FILTER_VALIDATE_INT, $options = array()) {
+		if (!empty($GLOBALS['__test_stub_queue']['get_filter_request_var:' . $name])) {
+			return maint_test_next('get_filter_request_var:' . $name, '');
+		}
+
+		if (!isset($_REQUEST[$name])) {
+			return $options['default'] ?? null;
+		}
+
+		$value = $_REQUEST[$name];
+
+		if ($value === '' || $value === '0') {
+			return $value;
+		}
+
+		$filtered = filter_var($value, $filter, $options);
+
+		if ($filtered === false) {
+			throw new RuntimeException("Validation error for variable $name");
+		}
+
+		return $filtered;
 	}
 }
 
@@ -371,6 +457,10 @@ if (!defined('POLLER_VERBOSITY_DEBUG')) {
 
 if (!defined('POLLER_VERBOSITY_NONE')) {
 	define('POLLER_VERBOSITY_NONE', 6);
+}
+
+if (!defined('MESSAGE_LEVEL_INFO')) {
+	define('MESSAGE_LEVEL_INFO', 1);
 }
 
 if (!defined('MESSAGE_LEVEL_ERROR')) {
