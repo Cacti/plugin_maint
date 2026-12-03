@@ -470,24 +470,34 @@ function maint_device_action_prepare(array $save): array {
  * @return bool True if action was handled, false otherwise
  */
 function maint_device_action_execute(string $action): bool {
+	if ($action != 'maint' && $action != 'maint_add_to_schedule') {
+		return false;
+	}
+
+	// host.php in Cacti 1.2.31 and older runs this hook for any request method,
+	// and csrf-magic only checks POST, so a GET must not change anything.
+	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+		return false;
+	}
+
 	if ($action == 'maint') {
 		// One-hour quick maintenance: create a new schedule and attach devices
 		$now            = time();
 		$one_hour_later = $now + 3600;
 		$name           = '';
 
-		if (isset($_POST['maint_schedule_name'])) {
-			$name = trim($_POST['maint_schedule_name']);
+		if (isset_request_var('maint_schedule_name')) {
+			$name = trim(get_nfilter_request_var('maint_schedule_name'));
 		}
 
 		if ($name === '') {
 			$name = __('Quick Maintenance', 'maint');
 		}
-		$mtype     = isset($_POST['maint_mtype']) ? (int) $_POST['maint_mtype'] : 1;
+		$mtype     = isset_request_var('maint_mtype') ? get_filter_request_var('maint_mtype') : 1;
 		$minterval = 0;
 
 		if ($mtype === 2) {
-			$minterval = isset($_POST['maint_minterval']) ? (int) $_POST['maint_minterval'] : 86400;
+			$minterval = isset_request_var('maint_minterval') ? get_filter_request_var('maint_minterval') : 86400;
 
 			if ($minterval !== 86400 && $minterval !== 604800) {
 				$minterval = 86400;
@@ -506,7 +516,7 @@ function maint_device_action_execute(string $action): bool {
 		// Associate selected devices to the new schedule
 		$associated = 0;
 
-		if ($schedule_id && isset($_POST['selected_items'])) {
+		if ($schedule_id && isset_request_var('selected_items')) {
 			$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 			if (is_array($selected_items)) {
@@ -529,7 +539,7 @@ function maint_device_action_execute(string $action): bool {
 	}
 
 	if ($action == 'maint_add_to_schedule') {
-		$schedule_id = isset($_POST['maint_schedule_id']) ? (int) $_POST['maint_schedule_id'] : 0;
+		$schedule_id = isset_request_var('maint_schedule_id') ? get_filter_request_var('maint_schedule_id') : 0;
 
 		if ($schedule_id <= 0 || ! db_fetch_cell_prepared('SELECT id FROM plugin_maint_schedules WHERE id = ?', [$schedule_id])) {
 			return false;
@@ -537,7 +547,7 @@ function maint_device_action_execute(string $action): bool {
 
 		$added = 0;
 
-		if (isset($_POST['selected_items'])) {
+		if (isset_request_var('selected_items')) {
 			$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
 
 			if (is_array($selected_items)) {
