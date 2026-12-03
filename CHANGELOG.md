@@ -5,6 +5,7 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* dev: Replace constructs deprecated in PHP 8.5 in the integration test client (`$http_response_header`); the replacements also run on PHP 8.2
 * security: Require the Maintenance Schedules realm for the device maintenance actions; users with only the Devices realm no longer see the actions or the schedule list, and the actions refuse them
 * issue: Read the device action form values through Cacti's request helpers and act only on POST requests; a non-numeric schedule type, interval or schedule id now stops with Cacti's validation error
 * issue#84: Treat maintenance windows as start-inclusive and end-exclusive so a poller run at the exact scheduled start is covered
