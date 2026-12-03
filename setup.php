@@ -265,7 +265,7 @@ function maint_device_edit_top_links(): void {
 	// Get current device id from edit context
 	$host_id = get_filter_request_var('id');
 
-	if (empty($host_id)) {
+	if (empty($host_id) || !api_user_realm_auth('maint.php')) {
 		return;
 	}
 
@@ -303,6 +303,12 @@ function maint_device_edit_top_links(): void {
  * @return array<string, string> Modified actions array with maintenance options
  */
 function maint_device_action_array(array $actions): array {
+	// host.php only requires the Devices realm, so offer the actions only to
+	// users who may manage maintenance schedules.
+	if (!api_user_realm_auth('maint.php')) {
+		return $actions;
+	}
+
 	$actions['maint']                 = MAINT_LABEL_ENABLE_NOW;
 	$actions['maint_add_to_schedule'] = MAINT_LABEL_ADD_TO_SCHEDULE;
 
@@ -325,6 +331,10 @@ function maint_device_action_array(array $actions): array {
  * @return array<string, mixed> Modified save array
  */
 function maint_device_action_prepare(array $save): array {
+	if (isset($save['drp_action']) && ($save['drp_action'] == 'maint' || $save['drp_action'] == 'maint_add_to_schedule') && !api_user_realm_auth('maint.php')) {
+		return $save;
+	}
+
 	// Render confirmation details for the maint action
 	if (isset($save['drp_action']) && $save['drp_action'] == 'maint') {
 		$now            = time();
@@ -477,6 +487,14 @@ function maint_device_action_execute(string $action): bool {
 	// host.php in Cacti 1.2.31 and older runs this hook for any request method,
 	// and csrf-magic only checks POST, so a GET must not change anything.
 	if (!isset($_SERVER['REQUEST_METHOD']) || $_SERVER['REQUEST_METHOD'] !== 'POST') {
+		return false;
+	}
+
+	// host.php only requires the Devices realm; creating or changing a
+	// maintenance schedule needs the Maintenance Schedules realm as well.
+	if (!api_user_realm_auth('maint.php')) {
+		raise_message('permission_denied');
+
 		return false;
 	}
 
