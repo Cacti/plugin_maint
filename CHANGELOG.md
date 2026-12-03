@@ -5,6 +5,8 @@ installation guidance and source-checked behavior.
 
 --- develop ---
 
+* security: Require the Maintenance Schedules realm for the device maintenance actions; users with only the Devices realm no longer see the actions or the schedule list, and the actions refuse them
+* issue: Read the device action form values through Cacti's request helpers and act only on POST requests; a non-numeric schedule type, interval or schedule id now stops with Cacti's validation error
 * issue#84: Treat maintenance windows as start-inclusive and end-exclusive so a poller run at the exact scheduled start is covered
 * dev: Run the CI poller with the shared runner group so RRD files and structured directories pass permission verification
 * security: Replace the confirmation pages' inline `onClick='cactiReturnTo()'` Cancel buttons with the CSP-safe `cactiReturnTo` class so the pages no longer trip Cacti's Content-Security-Policy script-src-attr directive; see the README for the one-time `applySkin()` snippet needed when running Cacti below 1.2.31 (1.2.31+ binds the class automatically)
