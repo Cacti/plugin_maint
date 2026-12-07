@@ -2,6 +2,7 @@
     "tombstones": [],
     "expected": [
         ".pre-commit-config.yml",
+        "AGENTS.md",
         "CHANGELOG.md",
         "INFO",
         "LICENSE",
