@@ -21,7 +21,7 @@
 
 [info]
 name = maint
-version = 1.3
+version = 2.0
 longname = Maintenance Scheduler
 author = The Cacti Group
 email = 

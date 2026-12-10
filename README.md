@@ -9,12 +9,13 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_maint/blob/develop/INFO) | 1.3 | 1.2.29 |
+| [Source branch](https://github.com/Cacti/plugin_maint/blob/develop/INFO) | 2.0 | 1.2.29 |
 | [Published v1.3](https://github.com/Cacti/plugin_maint/releases/tag/v1.3) | 1.3 | 1.2.0 |
 
 Use the published release’s assets and tagged documentation when installing that
 package. Branch code can include later changes, even when its version number
-matches the release. Cacti’s own PHP and database requirements also apply.
+matches the release. This branch requires PHP 8.0 or later; Cacti’s own PHP and
+database requirements also apply.
 
 Install this plugin in **`<cacti-root>/plugins/maint`**, using the directory
 name `maint` rather than `plugin_maint`.
@@ -47,6 +48,10 @@ Administration role.
 
 Each schedule is either **One Time** or **Recurring**.  A schedule applies to
 Devices, and to WebSeer and Servcheck entries when those plugins are enabled.
+
+WebSeer is deprecated: [plugin_servcheck](https://github.com/Cacti/plugin_servcheck)
+replaces it. Plan your migration: recreate WebSeer URLs as Servcheck tests and
+associate those tests with your maintenance schedules.
 
 From the Device list, use the actions **Enable maintenance for this device
 (now+1h)** and **Add device(s) to existing maintenance schedule** to place
