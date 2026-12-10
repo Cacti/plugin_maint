@@ -233,11 +233,10 @@ function form_save(): void {
 			$save['minterval'] = 0;
 		}
 
+		// raise_message() does not mark the request as failed, so skip the save here.
 		if ($save['stime'] >= $save['etime'] || !maint_valid_schedule_timing($save['mtype'], $save['minterval'])) {
 			raise_message(2);
-		}
-
-		if (!is_error_message()) {
+		} elseif (!is_error_message()) {
 			$id = sql_save($save, 'plugin_maint_schedules');
 
 			if ($id) {

@@ -595,18 +595,22 @@ describe('schedule management over HTTP', function () {
 		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE id = ?', [$id]))->toBe(0);
 	});
 
-	it('refuses a recurring schedule without a daily or weekly interval', function () {
+	it('refuses a schedule with a bad interval or an end before its start', function (string $mtype, string $minterval, string $etime) {
 		maint_e2e_client('e2e_maint_admin')->postTo('/plugins/maint/maint.php', [
 			'action'         => 'save',
 			'save_component' => '1',
 			'id'             => '0',
-			'name'           => 'e2e-maint-badinterval',
-			'mtype'          => '2',
-			'minterval'      => '3600',
+			'name'           => 'e2e-maint-invalid-save',
+			'mtype'          => $mtype,
+			'minterval'      => $minterval,
 			'stime'          => '2000-01-01 00:00',
-			'etime'          => '2000-01-01 01:00',
+			'etime'          => $etime,
 		]);
 
-		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-badinterval']))->toBe(0);
-	});
+		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-invalid-save']))->toBe(0);
+	})->with([
+		'hourly recurrence' => ['2', '3600', '2000-01-01 01:00'],
+		'unknown type'      => ['3', '86400', '2000-01-01 01:00'],
+		'end before start'  => ['1', '0', '1999-12-31 23:00'],
+	]);
 });
