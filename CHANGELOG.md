@@ -9,7 +9,7 @@
 * security: Add a version-safe CSP nonce (`plugin_maint_csp_nonce()`) to every inline `<script>` tag so pages stay compatible with Cacti's Content-Security-Policy nonce enforcement, while falling back cleanly on older Cacti releases that lack the `CactiSecureHeaders` class
 * security: Replace the confirmation pages' inline `onClick='cactiReturnTo()'` Cancel buttons with the CSP-safe `cactiReturnTo` class so the pages no longer trip Cacti's Content-Security-Policy script-src-attr directive; see the README for the one-time `applySkin()` snippet needed when running Cacti below 1.2.31 (1.2.31+ binds the class automatically)
 * issue#84: Treat maintenance windows as start-inclusive and end-exclusive so a poller run at the exact scheduled start is covered
-* issue#90: Translate the Associate action as a verb in the Arabic, German, Greek, Spanish, French (Morocco, Senegal), Italian, Japanese, Polish, Brazilian Portuguese and Turkish catalogs, and fix the Disassociate action in Arabic (Egypt, Morocco); every catalog now carries a Plural-Forms header, and the orphan `ka.mo` is removed
+* issue#90: Fix the pt-PT plural formula and remove the orphan `ka.mo` catalog
 * issue: Refuse to save a schedule whose end is not after its start (the check only raised a message and the schedule was saved anyway), a schedule with an unknown type, or a recurring schedule that does not repeat every day or every week
 * issue: Stop a recurring schedule with a zero or non-whole-day interval from looping forever or aborting the poller; the schedule stays inactive and a warning is logged
 * issue: Fix `Unknown column t.display_name` errors when filtering Servcheck tests (plugin_servcheck 0.3 renamed the column to `name`)

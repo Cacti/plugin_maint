@@ -304,7 +304,7 @@ function form_actions(): void {
 		if (isset_request_var('save_hosts')) {
 			$selected_items = maint_filter_object_ids(sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items')));
 
-			if (count($selected_items)) {
+			if (cacti_sizeof($selected_items)) {
 				if (get_request_var('drp_action') == '1') { // associate
 					for ($i = 0; ($i < count($selected_items)); $i++) {
 						db_execute_prepared('REPLACE INTO plugin_maint_hosts
@@ -333,7 +333,7 @@ function form_actions(): void {
 		if (isset_request_var('save_webseer')) {
 			$selected_items = maint_filter_object_ids(sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items')));
 
-			if (count($selected_items)) {
+			if (cacti_sizeof($selected_items)) {
 				if (get_request_var('drp_action') == '1') { // associate
 					for ($i = 0; ($i < count($selected_items)); $i++) {
 						db_execute_prepared('REPLACE INTO plugin_maint_hosts
@@ -362,7 +362,7 @@ function form_actions(): void {
 		if (isset_request_var('save_servcheck')) {
 			$selected_items = maint_filter_object_ids(sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items')));
 
-			if (count($selected_items)) {
+			if (cacti_sizeof($selected_items)) {
 				if (get_request_var('drp_action') == '1') { // associate
 					for ($i = 0; ($i < count($selected_items)); $i++) {
 						db_execute_prepared('REPLACE INTO plugin_maint_hosts

@@ -16,7 +16,7 @@ msgstr "Διαγραφή"
 
 #: maint.php
 msgid "Associate"
-msgstr "Σύνδεση"
+msgstr "Συνάδελφος"
 
 #: maint.php
 msgid "Disassociate"

@@ -16,7 +16,7 @@ msgstr "Sil"
 
 #: maint.php
 msgid "Associate"
-msgstr "İlişkilendir"
+msgstr "Ön Lisans"
 
 #: maint.php
 msgid "Disassociate"

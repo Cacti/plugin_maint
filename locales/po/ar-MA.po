@@ -27,11 +27,11 @@ msgstr "حذف"
 
 #: maint.php
 msgid "Associate"
-msgstr "ربط"
+msgstr "شريك"
 
 #: maint.php
 msgid "Disassociate"
-msgstr "فك الارتباط"
+msgstr "الناي"
 
 #: maint.php setup.php
 msgid "One Time"
