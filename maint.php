@@ -190,6 +190,13 @@ function form_save(): void {
 	global $plugins;
 
 	if (isset_request_var('save_component')) {
+		// csrf-magic only checks POST, so a GET must not change anything.
+		if (!maint_request_is_post()) {
+			header('Location: maint.php?header=false');
+
+			exit;
+		}
+
 		// ================= input validation =================
 		get_filter_request_var('id');
 		get_filter_request_var('mtype');
@@ -211,10 +218,10 @@ function form_save(): void {
 
 		$save['id']        = get_nfilter_request_var('id');
 		$save['name']      = get_nfilter_request_var('name');
-		$save['mtype']     = get_nfilter_request_var('mtype');
+		$save['mtype']     = (int) get_nfilter_request_var('mtype');
 		$save['stime']     = strtotime(get_nfilter_request_var('stime'));
 		$save['etime']     = strtotime(get_nfilter_request_var('etime'));
-		$save['minterval'] = get_nfilter_request_var('minterval');
+		$save['minterval'] = (int) get_nfilter_request_var('minterval');
 
 		if (isset_request_var('enabled')) {
 			$save['enabled'] = 'on';
@@ -226,7 +233,7 @@ function form_save(): void {
 			$save['minterval'] = 0;
 		}
 
-		if ($save['stime'] >= $save['etime']) {
+		if ($save['stime'] >= $save['etime'] || !maint_valid_schedule_timing($save['mtype'], $save['minterval'])) {
 			raise_message(2);
 		}
 
@@ -276,6 +283,13 @@ function form_actions(): void {
 
 	// ================= input validation =================	// if we are to save this form, instead of display it
 	if (isset_request_var('selected_items')) {
+		// csrf-magic only checks POST, so a GET must not change anything.
+		if (!maint_request_is_post()) {
+			header('Location: maint.php?header=false');
+
+			exit;
+		}
+
 		if (isset_request_var('save_list')) {
 			if (get_request_var('drp_action') == '2') { // delete
 				schedule_delete();
@@ -289,9 +303,9 @@ function form_actions(): void {
 		}
 
 		if (isset_request_var('save_hosts')) {
-			$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
+			$selected_items = maint_filter_object_ids(sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items')));
 
-			if ($selected_items != false) {
+			if (count($selected_items)) {
 				if (get_request_var('drp_action') == '1') { // associate
 					for ($i = 0; ($i < count($selected_items)); $i++) {
 						db_execute_prepared('REPLACE INTO plugin_maint_hosts
@@ -318,9 +332,9 @@ function form_actions(): void {
 		}
 
 		if (isset_request_var('save_webseer')) {
-			$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
+			$selected_items = maint_filter_object_ids(sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items')));
 
-			if ($selected_items != false) {
+			if (count($selected_items)) {
 				if (get_request_var('drp_action') == '1') { // associate
 					for ($i = 0; ($i < count($selected_items)); $i++) {
 						db_execute_prepared('REPLACE INTO plugin_maint_hosts
@@ -347,9 +361,9 @@ function form_actions(): void {
 		}
 
 		if (isset_request_var('save_servcheck')) {
-			$selected_items = sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items'));
+			$selected_items = maint_filter_object_ids(sanitize_unserialize_selected_items(get_nfilter_request_var('selected_items')));
 
-			if ($selected_items != false) {
+			if (count($selected_items)) {
 				if (get_request_var('drp_action') == '1') { // associate
 					for ($i = 0; ($i < count($selected_items)); $i++) {
 						db_execute_prepared('REPLACE INTO plugin_maint_hosts
@@ -1325,7 +1339,7 @@ function thold_hosts(string $header_label): void {
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&host_template_id=' + $('#host_template_id').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		strURL += '&site_id=' + $('#site_id').val();
 		strURL += '&poller_id=' + $('#poller_id').val();
@@ -1940,7 +1954,7 @@ function webseer_urls(string $header_label): void {
 			strURL  = 'maint.php?tab=webseer&action=edit&id=<?php print html_escape_request_var('id'); ?>';
 			strURL += '&rows=' + $('#rows').val();
 			strURL += '&associated=' + $('#associated').is(':checked');
-			strURL += '&filter=' + $('#filter').val();
+			strURL += '&filter=' + encodeURIComponent($('#filter').val());
 			strURL += '&header=false';
 			loadPageNoHeader(strURL);
 		}
@@ -2175,7 +2189,7 @@ function servcheck_test(string $header_label): void {
 		strURL  = 'maint.php?tab=servcheck&action=edit&id=<?php print html_escape_request_var('id'); ?>';
 		strURL += '&rows=' + $('#rows').val();
 		strURL += '&associated=' + $('#associated').is(':checked');
-		strURL += '&filter=' + $('#filter').val();
+		strURL += '&filter=' + encodeURIComponent($('#filter').val());
 		strURL += '&header=false';
 		loadPageNoHeader(strURL);
 	}

@@ -87,3 +87,44 @@ describe('plugin_maint_check_host type dispatch', function () {
 		expect(plugin_maint_check_host(1, 5))->toBeFalse();
 	});
 });
+
+describe('request guards for maint.php', function () {
+	afterEach(function () {
+		unset($_SERVER['REQUEST_METHOD']);
+	});
+
+	it('treats only a POST as a state-changing request', function (?string $method, bool $expected) {
+		unset($_SERVER['REQUEST_METHOD']);
+
+		if ($method !== null) {
+			$_SERVER['REQUEST_METHOD'] = $method;
+		}
+
+		expect(maint_request_is_post())->toBe($expected);
+	})->with([
+		'POST'    => ['POST', true],
+		'GET'     => ['GET', false],
+		'HEAD'    => ['HEAD', false],
+		'missing' => [null, false],
+	]);
+
+	it('drops the wildcard id 0 and anything that is not a positive id', function () {
+		expect(maint_filter_object_ids(['0', 0, '7', 9, '7', '-1', '1.5', ' 3', '', true]))->toBe([7, 9]);
+	});
+
+	it('returns no ids for a selection that is not a list', function () {
+		expect(maint_filter_object_ids(false))->toBe([]);
+		expect(maint_filter_object_ids('7'))->toBe([]);
+	});
+
+	it('accepts only the schedule types and intervals the edit form offers', function (int $mtype, int $minterval, bool $expected) {
+		expect(maint_valid_schedule_timing($mtype, $minterval))->toBe($expected);
+	})->with([
+		'one time'             => [1, 0, true],
+		'daily'                => [2, 86400, true],
+		'weekly'               => [2, 604800, true],
+		'recurring, undefined' => [2, 0, false],
+		'recurring, hourly'    => [2, 3600, false],
+		'unknown type'         => [3, 86400, false],
+	]);
+});

@@ -27,7 +27,7 @@ msgstr "Supprimer"
 
 #: maint.php
 msgid "Associate"
-msgstr "Associé"
+msgstr "Associer"
 
 #: maint.php
 msgid "Disassociate"

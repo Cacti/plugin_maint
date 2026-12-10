@@ -160,13 +160,24 @@ final class MaintE2eClient {
 	 * @return array{status: int, location: string, body: string}
 	 */
 	public function post(array $fields): array {
-		$page = $this->request('GET', '/host.php');
+		return $this->postTo('/host.php', $fields);
+	}
+
+	/**
+	 * Sends a POST to a page carrying a valid CSRF token taken from that page.
+	 *
+	 * @param array<string, mixed> $fields
+	 *
+	 * @return array{status: int, location: string, body: string}
+	 */
+	public function postTo(string $path, array $fields): array {
+		$page = $this->request('GET', $path);
 
 		preg_match('/csrfMagicToken\s*=\s*[\'"]([^\'"]+)[\'"]/', $page['body'], $m);
 
 		$fields['__csrf_magic'] = $m[1] ?? '';
 
-		return $this->request('POST', '/host.php', $fields);
+		return $this->request('POST', $path, $fields);
 	}
 }
 
@@ -525,5 +536,77 @@ describe('device actions over HTTP', function () {
 
 		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules'))->toBe($before);
 		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_hosts WHERE host = ?', [$this->host]))->toBe(0);
+	});
+});
+
+describe('schedule management over HTTP', function () {
+	it('changes nothing on maint.php for a GET request', function () {
+		$schedule = maint_e2e_make_schedule('e2e-maint-existing');
+		$client   = maint_e2e_client('e2e_maint_admin');
+
+		$client->request('GET', '/plugins/maint/maint.php?' . http_build_query([
+			'action'         => 'save',
+			'save_component' => '1',
+			'id'             => '0',
+			'name'           => 'e2e-maint-get',
+			'mtype'          => '1',
+			'enabled'        => 'on',
+			'stime'          => '2000-01-01 00:00',
+			'etime'          => '2099-01-01 00:00',
+		]));
+
+		$client->request('GET', '/plugins/maint/maint.php?' . http_build_query([
+			'action'         => 'actions',
+			'save_list'      => '1',
+			'drp_action'     => '2',
+			'selected_items' => serialize([(string) $schedule]),
+		]));
+
+		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-get']))->toBe(0);
+		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE id = ?', [$schedule]))->toBe(1);
+	});
+
+	it('saves and deletes schedules on maint.php for a POST request', function () {
+		$client = maint_e2e_client('e2e_maint_admin');
+
+		$client->postTo('/plugins/maint/maint.php', [
+			'action'         => 'save',
+			'save_component' => '1',
+			'id'             => '0',
+			'name'           => 'e2e-maint-post',
+			'mtype'          => '2',
+			'minterval'      => '86400',
+			'enabled'        => 'on',
+			'stime'          => '2000-01-01 00:00',
+			'etime'          => '2000-01-01 01:00',
+		]);
+
+		$id = (int) maint_e2e_cell('SELECT id FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-post']);
+
+		expect($id)->toBeGreaterThan(0);
+
+		$client->postTo('/plugins/maint/maint.php', [
+			'action'         => 'actions',
+			'save_list'      => '1',
+			'drp_action'     => '2',
+			'selected_items' => serialize([(string) $id]),
+		]);
+
+		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE id = ?', [$id]))->toBe(0);
+	});
+
+	it('refuses a recurring schedule without a daily or weekly interval', function () {
+		maint_e2e_client('e2e_maint_admin')->postTo('/plugins/maint/maint.php', [
+			'action'         => 'save',
+			'save_component' => '1',
+			'id'             => '0',
+			'name'           => 'e2e-maint-badinterval',
+			'mtype'          => '2',
+			'minterval'      => '3600',
+			'stime'          => '2000-01-01 00:00',
+			'etime'          => '2000-01-01 01:00',
+		]);
+
+		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-badinterval']))->toBe(0);
 	});
 });

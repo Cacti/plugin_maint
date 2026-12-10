@@ -184,3 +184,60 @@ function plugin_maint_check_schedule(int $schedule, ?int $now = null): bool {
 
 	return false;
 }
+
+/**
+ * Check whether the current request is a POST
+ *
+ * Cacti's csrf-magic only verifies the token on POST, so every entry point
+ * that changes a schedule or its associations must refuse other methods.
+ *
+ * @return bool True for a POST request, false otherwise
+ */
+function maint_request_is_post(): bool {
+	return isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST';
+}
+
+/**
+ * Reduce a selection to positive integer object ids
+ *
+ * Id 0 is the type-wide wildcard that plugin_maint_check_host() matches for
+ * every object, so a request must never be able to associate it.
+ *
+ * @param mixed $items Selection from sanitize_unserialize_selected_items()
+ *
+ * @return array<int, int> Unique positive ids, in their original order
+ */
+function maint_filter_object_ids($items): array {
+	$ids = [];
+
+	if (!is_array($items)) {
+		return $ids;
+	}
+
+	foreach ($items as $item) {
+		if ((is_int($item) || (is_string($item) && ctype_digit($item))) && (int) $item > 0) {
+			$ids[(int) $item] = (int) $item;
+		}
+	}
+
+	return array_values($ids);
+}
+
+/**
+ * Check a schedule type and recurrence interval pair
+ *
+ * A one time schedule (type 1) ignores the interval; a recurring schedule
+ * (type 2) must repeat every day or every week.
+ *
+ * @param int $mtype     Schedule type
+ * @param int $minterval Recurrence interval in seconds
+ *
+ * @return bool True when the pair can be saved, false otherwise
+ */
+function maint_valid_schedule_timing(int $mtype, int $minterval): bool {
+	if ($mtype === 1) {
+		return true;
+	}
+
+	return $mtype === 2 && ($minterval === 86400 || $minterval === 604800);
+}

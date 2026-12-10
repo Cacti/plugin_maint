@@ -142,13 +142,33 @@ describe('quick maintenance action', function () {
 		expect(maint_unit_calls('db_execute_prepared'))->toHaveCount(1);
 		expect($GLOBALS['__test_messages'][0]['id'])->toBe('maint_created');
 	});
+
+	it('strips HTML angle brackets from the schedule name', function () {
+		maint_unit_post(['maint_schedule_name' => '<b>Night</b> window']);
+		maint_test_queue('db_fetch_insert_id', 3);
+
+		maint_device_action_execute('maint');
+
+		expect(maint_unit_calls('db_execute_prepared')[0]['params'][0])->toBe('bNight/b window');
+	});
+
+	it('never links the all-devices wildcard host 0', function () {
+		maint_unit_post(['selected_items' => serialize(['0', '7'])]);
+		maint_test_queue('db_fetch_insert_id', 3);
+
+		maint_device_action_execute('maint');
+
+		$links = array_slice(maint_unit_calls('db_execute_prepared'), 1);
+
+		expect(array_column($links, 'params'))->toBe([[7, 3]]);
+	});
 });
 
 describe('add to schedule action', function () {
 	it('links the selected devices to the chosen schedule', function () {
 		maint_unit_post([
 			'maint_schedule_id' => '12',
-			'selected_items'    => serialize(['4']),
+			'selected_items'    => serialize(['0', '4']),
 		]);
 		maint_test_queue('db_fetch_cell_prepared', '12');
 		maint_test_queue('db_fetch_cell_prepared', 'Weekly');

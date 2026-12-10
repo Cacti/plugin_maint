@@ -505,7 +505,7 @@ function maint_device_action_execute(string $action): bool {
 		$name           = '';
 
 		if (isset_request_var('maint_schedule_name')) {
-			$name = trim(get_nfilter_request_var('maint_schedule_name'));
+			$name = trim(str_replace(['<', '>'], '', get_nfilter_request_var('maint_schedule_name')));
 		}
 
 		if ($name === '') {
@@ -539,6 +539,11 @@ function maint_device_action_execute(string $action): bool {
 
 			if (is_array($selected_items)) {
 				foreach ($selected_items as $host_id) {
+					// Host 0 is the all-devices wildcard; never link it from a request.
+					if ((int) $host_id <= 0) {
+						continue;
+					}
+
 					db_execute_prepared('REPLACE INTO plugin_maint_hosts
 						(type, host, schedule)
 						VALUES (1, ?, ?)',
@@ -570,6 +575,10 @@ function maint_device_action_execute(string $action): bool {
 
 			if (is_array($selected_items)) {
 				foreach ($selected_items as $host_id) {
+					if ((int) $host_id <= 0) {
+						continue;
+					}
+
 					db_execute_prepared('REPLACE INTO plugin_maint_hosts (type, host, schedule) VALUES (1, ?, ?)', [(int) $host_id, $schedule_id]);
 					$added++;
 				}
