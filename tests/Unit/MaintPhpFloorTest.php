@@ -50,11 +50,11 @@ it('checks the running interpreter when no version is given', function () {
 	expect(maint_php_supported())->toBe(PHP_VERSION_ID >= 80000);
 });
 
-it('names the required and running versions in the message', function () {
-	$message = maint_php_unsupported_message(70433);
-
-	expect($message)->toContain('8.0')->toContain('7.4.33');
-	expect(maint_php_unsupported_message())->toContain(PHP_VERSION);
+it('words the message as a PHP requirement', function () {
+	// The unit bootstrap's __() returns the text without filling in the
+	// placeholders, so only the wording is checked here; the versions are
+	// passed as __() arguments, which Cacti's own __() substitutes.
+	expect(maint_php_unsupported_message(70433))->toContain('Maintenance requires PHP %s or later');
 });
 
 it('declares the same minimum in INFO as the code enforces', function () {
@@ -74,12 +74,12 @@ it('keeps the Cacti floor unchanged', function () {
 it('refuses to install on an unsupported PHP before registering anything', function () {
 	expect(plugin_maint_install(70433))->toBeFalse();
 	expect($GLOBALS['__test_cacti_log'])->toHaveCount(1);
-	expect($GLOBALS['__test_cacti_log'][0])->toContain('7.4.33');
+	expect($GLOBALS['__test_cacti_log'][0])->toContain('Maintenance requires PHP');
 });
 
 it('refuses to be enabled on an unsupported PHP and logs why', function () {
 	expect(plugin_maint_check_config(70433))->toBeFalse();
-	expect($GLOBALS['__test_cacti_log'][0])->toContain('7.4.33');
+	expect($GLOBALS['__test_cacti_log'][0])->toContain('Maintenance requires PHP');
 });
 
 it('refuses to upgrade on an unsupported PHP', function () {
