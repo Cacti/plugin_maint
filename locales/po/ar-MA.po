@@ -17,6 +17,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 && n%100<=99 ? 4 : 5;\n"
 
+#: setup.php
+#, php-format
+msgid "ERROR: Maintenance requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
+
 #: maint.php
 msgid "Update Time (Now + 1 Hour)"
 msgstr "تحديث الوقت (الآن + ساعة واحدة)"
@@ -509,4 +514,3 @@ msgstr "تم إنشاء جدول الصيانة '%s' وربط %d جهاز (أج�
 #, php-format
 msgid "%d device(s) added to maintenance schedule '%s'."
 msgstr "تمت إضافة %d جهاز (أجهزة) إلى جدول الصيانة '%s'."
-
