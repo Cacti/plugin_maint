@@ -1,6 +1,6 @@
 # ChangeLog
 
---- develop ---
+--- 2.0.1 ---
 
 * issue#110: Declare the PHP version the plugin needs: `INFO` now says `php = 8.0` (the plugin calls `str_starts_with()`, which PHP 8.0 added; nothing in it needs a later PHP), and `setup.php` refuses to install, upgrade or enable the plugin on an older PHP, with a translated message in the Cacti log instead of an undefined-function error, as Thold does
 

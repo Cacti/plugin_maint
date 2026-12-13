@@ -9,8 +9,11 @@ This README describes the `develop` source branch.
 
 | Code | Plugin version | Minimum Cacti declared in `INFO` |
 | --- | --- | --- |
-| [Source branch](https://github.com/Cacti/plugin_maint/blob/develop/INFO) | 2.0 | 1.2.29 |
+| [Published v2.0.1](https://github.com/Cacti/plugin_maint/releases/tag/v2.0.1) | 2.0.1 | 1.2.29 |
+| [Source branch](https://github.com/Cacti/plugin_maint/blob/develop/INFO) | 2.0.1 | 1.2.29 |
 | [Published v1.3](https://github.com/Cacti/plugin_maint/releases/tag/v1.3) | 1.3 | 1.2.0 |
+
+2.0.1 is the current release; 2.0 was the previous release.
 
 Use the published release’s assets and tagged documentation when installing that
 package. Branch code can include later changes, even when its version number
