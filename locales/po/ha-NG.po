@@ -17,6 +17,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: setup.php
+#, php-format
+msgid "ERROR: Maintenance requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
+
 #: maint.php
 msgid "Update Time (Now + 1 Hour)"
 msgstr "Lokacin Sabuntawa (Yanzu + Awa 1)"
@@ -509,4 +514,3 @@ msgstr "An ƙirƙiri jadawalin kulawa '%s' kuma an haɗa na'ura(ori) %d."
 #, php-format
 msgid "%d device(s) added to maintenance schedule '%s'."
 msgstr "An ƙara na'ura/na'urori %d zuwa tsarin kulawa '%s'."
-
