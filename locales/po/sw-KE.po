@@ -17,6 +17,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: setup.php
+#, php-format
+msgid "ERROR: Maintenance requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
+
 #: maint.php
 msgid "Update Time (Now + 1 Hour)"
 msgstr "Muda wa Kusasisha (Sasa + Saa 1)"
@@ -509,4 +514,3 @@ msgstr "Ratiba ya matengenezo '%s' imeundwa na kifaa/vifaa %d vimehusishwa."
 #, php-format
 msgid "%d device(s) added to maintenance schedule '%s'."
 msgstr "Kifaa/vifaa %d vimeongezwa kwenye ratiba ya matengenezo '%s'."
-
