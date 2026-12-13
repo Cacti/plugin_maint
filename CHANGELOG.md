@@ -1,5 +1,9 @@
 # ChangeLog
 
+--- develop ---
+
+* issue#110: Declare the PHP version the plugin needs: `INFO` now says `php = 8.0` (the plugin calls `str_starts_with()`, which PHP 8.0 added; nothing in it needs a later PHP), and `setup.php` refuses to install, upgrade or enable the plugin on an older PHP, with a translated message in the Cacti log instead of an undefined-function error, as Thold does
+
 --- 2.0 ---
 
 * security: Require POST, and with it Cacti's CSRF token, for saving a maintenance schedule and for the schedule list and association bulk actions (delete, update time, associate and disassociate devices, WebSeer URLs and Servcheck tests); a GET now changes nothing and returns to the schedule list

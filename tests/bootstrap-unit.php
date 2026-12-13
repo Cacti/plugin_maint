@@ -282,7 +282,8 @@ if (!function_exists('html_escape_request_var')) {
 }
 
 if (!function_exists('__')) {
-	function __($text, $domain = '') {
+	function __($text, ...$args) {
+		// Cacti's __() is variadic: sprintf arguments, then the text domain last.
 		return $text;
 	}
 }
