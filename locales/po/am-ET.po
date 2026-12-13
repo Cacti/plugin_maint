@@ -17,6 +17,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 
+#: setup.php
+#, php-format
+msgid "ERROR: Maintenance requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
+
 #: maint.php
 msgid "Update Time (Now + 1 Hour)"
 msgstr "የማዘመኛ ጊዜ (አሁን + 1 ሰዓት)"
@@ -509,4 +514,3 @@ msgstr "የጥገና መርሐግብር '%s' ተፈጥሯል እና %d መሣሪ
 #, php-format
 msgid "%d device(s) added to maintenance schedule '%s'."
 msgstr "%d መሣሪያ(ዎች) ወደ የጥገና መርሐግብር '%s' ታክለዋል።"
-
