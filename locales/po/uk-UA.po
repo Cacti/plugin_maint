@@ -17,6 +17,11 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+#: setup.php
+#, php-format
+msgid "ERROR: Maintenance requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
+msgstr ""
+
 #: maint.php
 msgid "Update Time (Now + 1 Hour)"
 msgstr "Оновити час (Зараз + 1 година)"
@@ -509,4 +514,3 @@ msgstr "Розклад обслуговування '%s' створено та �
 #, php-format
 msgid "%d device(s) added to maintenance schedule '%s'."
 msgstr "%d пристрій(їв) додано до розкладу обслуговування «%s»."
-
