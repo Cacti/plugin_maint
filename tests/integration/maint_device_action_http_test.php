@@ -315,7 +315,7 @@ function maint_e2e_client(string $user): MaintE2eClient {
  * @return array{status: int, output: string, json: array<string, mixed>|null}
  */
 function maint_e2e_cli(string $user, string $action, array $fields): array {
-	$script = maint_e2e_config()['cacti'] . '/plugins/maint/tests/Integration/device_action_cli.php';
+	$script = maint_e2e_config()['cacti'] . '/plugins/maint/tests/integration/device_action_cli.php';
 	$id     = (int) maint_e2e_cell('SELECT id FROM user_auth WHERE username = ?', [$user]);
 	$output = [];
 	$status = 0;
