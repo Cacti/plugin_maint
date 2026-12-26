@@ -4,24 +4,12 @@
 # FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
 #
 msgid ""
-msgstr ""
-"Project-Id-Version: \n"
-"Report-Msgid-Bugs-To: developers@cacti.net\n"
-"POT-Creation-Date: 2026-12-13 18:05-0500\n"
-"PO-Revision-Date: 2026-11-09 22:18+0000\n"
-"Last-Translator: Daniel Nylander <daniel@danielnylander.se>\n"
-"Language-Team: Swedish <https://translate.cacti.net/projects/cacti/maint/sv/>\n"
-"Language: sv-SE\n"
-"MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=UTF-8\n"
-"Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=n != 1;\n"
-"X-Generator: Weblate 5.11.4\n"
+msgstr "Project-Id-Version: \nReport-Msgid-Bugs-To: developers@cacti.net\nPOT-Creation-Date: 2026-12-13 18:05-0500\nPO-Revision-Date: 2026-12-26 12:11+0000\nLast-Translator: Daniel Nylander <daniel@danielnylander.se>\nLanguage-Team: Swedish <https://translate.cacti.net/projects/cacti/maint/sv/>\nLanguage: sv-SE\nMIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: 8bit\nPlural-Forms: nplurals=2; plural=n != 1;\nX-Generator: Weblate 5.11.4\n"
 
 #: setup.php
 #, php-format
 msgid "ERROR: Maintenance requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
-msgstr ""
+msgstr "Fel: Underhåll kräver PHP %s eller senare; denna server kör PHP %s. Uppgradera PHP innan du installerar eller aktiverar insticksmodulen."
 
 #: maint.php
 msgid "Update Time (Now + 1 Hour)"
@@ -305,7 +293,7 @@ msgstr "Typ"
 
 #: maint.php
 msgid "Start"
-msgstr "Start"
+msgstr "Starta"
 
 #: maint.php
 msgid "End"
@@ -492,7 +480,7 @@ msgstr "t.ex. akut patchning"
 
 #: setup.php
 msgid "disabled"
-msgstr "Inaktiverad"
+msgstr "inaktiverad"
 
 #: setup.php
 msgid "No schedules found"
