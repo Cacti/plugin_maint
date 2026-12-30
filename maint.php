@@ -219,8 +219,10 @@ function form_save(): void {
 		$save['id']        = get_nfilter_request_var('id');
 		$save['name']      = get_nfilter_request_var('name');
 		$save['mtype']     = (int) get_nfilter_request_var('mtype');
-		$save['stime']     = strtotime(get_nfilter_request_var('stime'));
-		$save['etime']     = strtotime(get_nfilter_request_var('etime'));
+		$stime             = maint_parse_time(get_nfilter_request_var('stime'));
+		$etime             = maint_parse_time(get_nfilter_request_var('etime'));
+		$save['stime']     = $stime['time'];
+		$save['etime']     = $etime['time'];
 		$save['minterval'] = (int) get_nfilter_request_var('minterval');
 
 		if (isset_request_var('enabled')) {
@@ -233,13 +235,11 @@ function form_save(): void {
 			$save['minterval'] = 0;
 		}
 
-		$skipped = array_filter([get_nfilter_request_var('stime'), get_nfilter_request_var('etime')], 'maint_time_is_skipped');
-
 		// raise_message() does not mark the request as failed, so skip the save here.
-		// strtotime() returns false for a date that is empty or that it cannot read.
-		if (cacti_sizeof($skipped)) {
+		// The time is false for a date that is empty or that cannot be read.
+		if ($stime['skipped'] || $etime['skipped']) {
 			// Only the moment is stored, so the entered time would be lost for all later windows.
-			raise_message('maint_skipped_time', __('Save Failed. %s does not exist, because the clocks go forward at that time. Select another date for the first window, or a time after the change.', html_escape(reset($skipped)), 'maint'), MESSAGE_LEVEL_ERROR);
+			raise_message('maint_skipped_time', __('Save Failed. %s does not exist, because the clocks go forward at that time. Select another date for the first window, or a time after the change.', html_escape(get_nfilter_request_var($stime['skipped'] ? 'stime' : 'etime')), 'maint'), MESSAGE_LEVEL_ERROR);
 		} elseif ($save['stime'] === false || $save['etime'] === false || $save['stime'] >= $save['etime'] || !maint_valid_schedule_timing($save['mtype'], $save['minterval'])) {
 			raise_message(2);
 		} elseif (!is_error_message()) {

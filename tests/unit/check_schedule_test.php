@@ -341,6 +341,8 @@ describe('plugin_maint_check_schedule across clock changes', function () {
 	})->with([
 		'New York'  => ['America/New_York', '2026-01-10 01:30', '2026-01-10 03:00', '2026-11-01 01:30 EDT'],
 		'Lord Howe' => ['Australia/Lord_Howe', '2026-06-10 01:45', '2026-06-10 03:00', '2027-04-04 01:45 +11:00'],
+		// The time zone data marks the winter time of Ireland as the daylight time.
+		'Dublin'    => ['Europe/Dublin', '2026-01-10 01:00', '2026-01-10 03:00', '2026-10-25 01:00 +01:00'],
 	]);
 
 	it('keeps the length of a window that starts and ends at the same local time in autumn', function () {
@@ -424,27 +426,102 @@ describe('plugin_maint_check_schedule across clock changes', function () {
 	});
 });
 
-describe('maint_time_is_skipped', function () {
+describe('maint_parse_time skipped times', function () {
 	it('finds a time that does not exist on the day of the change', function (string $zone, string $value, bool $skipped) {
 		date_default_timezone_set($zone);
 
-		expect(maint_time_is_skipped($value))->toBe($skipped);
+		expect(maint_parse_time($value)['skipped'])->toBe($skipped);
 	})->with([
-		'first minute'               => ['America/New_York', '2026-03-08 02:00', true],
-		'last minute'                => ['America/New_York', '2026-03-08 02:59', true],
-		'before it'                  => ['America/New_York', '2026-03-08 01:59', false],
-		'after it'                   => ['America/New_York', '2026-03-08 03:00', false],
-		'with seconds'               => ['America/New_York', '2026-03-08 02:30:15', true],
-		'the day before'             => ['America/New_York', '2026-03-07 02:00', false],
-		'repeated hour in autumn'    => ['America/New_York', '2026-11-01 01:30', false],
-		'half hour, in it'           => ['Australia/Lord_Howe', '2026-10-04 02:15', true],
-		'half hour, after it'        => ['Australia/Lord_Howe', '2026-10-04 02:30', false],
-		'half hour in autumn'        => ['Australia/Lord_Howe', '2026-04-05 01:45', false],
-		'midnight'                   => ['America/Santiago', '2026-09-06 00:00', true],
-		'date only, midnight'        => ['America/Santiago', '2026-09-06', true],
-		'zone without clock changes' => ['America/Phoenix', '2026-03-08 02:00', false],
-		'time with its own zone'     => ['America/New_York', '2026-03-08 02:00 UTC', false],
-		'relative time'              => ['America/New_York', '2026-03-08 01:00 +90 minutes', false],
-		'not a date'                 => ['America/New_York', '', false],
+		'first minute'                    => ['America/New_York', '2026-03-08 02:00', true],
+		'last minute'                     => ['America/New_York', '2026-03-08 02:59', true],
+		'before it'                       => ['America/New_York', '2026-03-08 01:59', false],
+		'after it'                        => ['America/New_York', '2026-03-08 03:00', false],
+		'with seconds'                    => ['America/New_York', '2026-03-08 02:30:15', true],
+		'the day before'                  => ['America/New_York', '2026-03-07 02:00', false],
+		'repeated hour in autumn'         => ['America/New_York', '2026-11-01 01:30', false],
+		'half hour, in it'                => ['Australia/Lord_Howe', '2026-10-04 02:15', true],
+		'half hour, after it'             => ['Australia/Lord_Howe', '2026-10-04 02:30', false],
+		'end of the day as 24:00'         => ['America/New_York', '2026-03-08 24:00', false],
+		'24:00 before a skipped midnight' => ['America/Santiago', '2026-09-05 24:00', true],
+		'skipped day'                     => ['Pacific/Apia', '2011-12-30 12:00', true],
+		'half hour in autumn'             => ['Australia/Lord_Howe', '2026-04-05 01:45', false],
+		'midnight'                        => ['America/Santiago', '2026-09-06 00:00', true],
+		'date only, midnight'             => ['America/Santiago', '2026-09-06', true],
+		'zone without clock changes'      => ['America/Phoenix', '2026-03-08 02:00', false],
+		'time with its own zone'          => ['America/New_York', '2026-03-08 02:00 UTC', false],
+		'relative time'                   => ['America/New_York', '2026-03-08 01:00 +90 minutes', false],
+		'not a date'                      => ['America/New_York', '', false],
 	]);
+});
+
+describe('maint_parse_time moments', function () {
+	it('reads a submitted time', function (string $zone, string $value, int|false $expected) {
+		date_default_timezone_set($zone);
+
+		expect(maint_parse_time($value)['time'])->toBe($expected);
+	})->with([
+		'plain'                         => ['America/New_York', '2026-07-01 02:00', strtotime('2026-07-01 02:00 EDT')],
+		'end of the day'                => ['America/New_York', '2026-07-01 24:00', strtotime('2026-07-02 00:00 EDT')],
+		'repeated, New York'            => ['America/New_York', '2026-11-01 01:30', strtotime('2026-11-01 01:30 EDT')],
+		'repeated, Dublin'              => ['Europe/Dublin', '2026-10-25 01:00', strtotime('2026-10-25 01:00 +01:00')],
+		'repeated half hour, Lord Howe' => ['Australia/Lord_Howe', '2026-04-05 01:45', strtotime('2026-04-05 01:45 +11:00')],
+		'with its own zone'             => ['America/New_York', '2026-07-01 02:00 UTC', strtotime('2026-07-01 02:00 UTC')],
+		'not a date'                    => ['America/New_York', '31.12.2026 25:00', false],
+		'empty'                         => ['America/New_York', '', false],
+	]);
+});
+
+describe('maint_next_window in all time zones', function () {
+	it('gives a window its local times and length on the day of every clock change', function () {
+		$utc    = new DateTimeZone('UTC');
+		$format = 'Y-m-d H:i:s';
+		$wrong  = [];
+		$cases  = 0;
+
+		foreach (DateTimeZone::listIdentifiers() as $name) {
+			$zone = new DateTimeZone($name);
+
+			// Offsets find the changes without the list of transitions that PHP keeps.
+			for ($now = 1735689600, $before = $zone->getOffset(new DateTimeImmutable('@' . $now)); $now < 1861920000; $now += 86400, $before = $after) {
+				$after = $zone->getOffset(new DateTimeImmutable('@' . ($now + 86400)));
+
+				if ($after === $before) {
+					continue;
+				}
+
+				for ($change = $now + 900; $zone->getOffset(new DateTimeImmutable('@' . $change)) === $before; $change += 900);
+
+				$jump = $after - $before;
+
+				// Local time at which the skipped or repeated part begins, held as UTC.
+				$local = $change + min($before, $after);
+
+				foreach ([-5400, -1800, 0, 900, 1800, 3540, 3600, 7200] as $shift) {
+					foreach ([900, 3600, 7200, 86400] as $length) {
+						$cases++;
+						$wall_start = (new DateTimeImmutable('@' . ($local + $shift)))->setTimezone($utc);
+						$wall_end   = $wall_start->modify('+' . $length . ' seconds');
+						$start      = new DateTimeImmutable($wall_start->modify('-7 days')->format($format), $zone);
+						$end        = new DateTimeImmutable($wall_end->modify('-7 days')->format($format), $zone);
+						$window     = maint_next_window($start->getTimestamp(), $end->getTimestamp(), 604800, $end->getTimestamp(), $zone);
+						$seconds    = $window['end']->getTimestamp() - $window['start']->getTimestamp();
+						$in_gap     = $jump > 0 && $shift >= 0 && $shift < $jump;
+
+						// Only a window that ends after the repeated part and starts before its end is longer, by that part.
+						$longest = $jump < 0 && $shift < -$jump && $shift + $length >= -$jump ? $length - $jump : $length;
+
+						if ($seconds <= 0 || $seconds > $longest
+							|| ($in_gap && $window['start']->getTimestamp() !== $change)
+							|| (!$in_gap && $window['start']->format($format) !== $wall_start->format($format))
+							|| ($jump < 0 && $shift >= 0 && $shift < -$jump && $window['start']->getTimestamp() >= $change)) {
+							$wrong[] = "$name " . $wall_start->format($format) . " +$length: " . $window['start']->format('c') . ' - ' . $window['end']->format('c');
+						}
+					}
+				}
+			}
+		}
+
+		expect(array_slice($wrong, 0, 5))->toBe([])
+			->and($cases)->toBeGreaterThan(5000);
+	});
 });

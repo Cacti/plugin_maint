@@ -692,6 +692,24 @@ describe('schedule management over HTTP', function () {
 		'recurring, end'           => ['2', '2030-03-10 01:00', '2030-03-10 02:30', '2030-03-10 02:30'],
 		'one time, start'          => ['1', '2030-03-10 02:30', '2030-03-10 03:45', '2030-03-10 02:30'],
 	]);
+
+	it('saves an end of 24:00 as the start of the next day', function () {
+		$client = maint_e2e_client('e2e_maint_admin');
+
+		$client->postTo('/plugins/maint/maint.php', [
+			'action'         => 'save',
+			'save_component' => '1',
+			'id'             => '0',
+			'name'           => 'e2e-maint-invalid-save',
+			'mtype'          => '2',
+			'minterval'      => '86400',
+			'enabled'        => 'on',
+			'stime'          => '2030-03-10 22:00',
+			'etime'          => '2030-03-10 24:00',
+		]);
+
+		expect((int) maint_e2e_cell('SELECT etime - stime FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-invalid-save']))->toBe(7200);
+	});
 });
 
 describe('association tabs over HTTP', function () {

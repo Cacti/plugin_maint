@@ -203,79 +203,98 @@ function plugin_maint_check_schedule(int $schedule, ?int $now = null): bool {
  * @return array{start: DateTimeImmutable, end: DateTimeImmutable, moved: bool} The window; moved when a clock change gave it other local times
  */
 function maint_next_window(int $stime, int $etime, int $minterval, int $now, DateTimeZone $zone): array {
-	// Local date and time without a zone (held as UTC), so that adding days cannot meet a clock change.
-	$utc         = new DateTimeZone('UTC');
-	$format      = 'Y-m-d H:i:s';
-	$first_start = new DateTimeImmutable((new DateTimeImmutable('@' . $stime))->setTimezone($zone)->format($format), $utc);
-	$first_end   = new DateTimeImmutable((new DateTimeImmutable('@' . $etime))->setTimezone($zone)->format($format), $utc);
-	$interval    = intdiv($minterval, 86400);
-	$days        = 0;
+	// Local date and time as the Unix time that it would have in UTC, so that adding days cannot meet a clock change.
+	$first_start = $stime + $zone->getOffset(new DateTimeImmutable('@' . $stime));
+	$first_end   = $etime + $zone->getOffset(new DateTimeImmutable('@' . $etime));
+	$elapsed     = 0;
 
 	// A window over the repeated hour can end at the local time at which it started.
-	$length = $first_end > $first_start ? $first_end->getTimestamp() - $first_start->getTimestamp() : max(0, $etime - $stime);
+	$length = $first_end > $first_start ? $first_end - $first_start : max(0, $etime - $stime);
 
 	do {
-		$days += $interval;
-		$local_start = $first_start->modify('+' . $days . ' days')->format($format);
-		$local_end   = $first_end->modify('+' . $days . ' days')->format($format);
-		$start       = maint_first_local_time($local_start, $zone);
-		$end         = maint_first_local_time($local_end, $zone);
-		$start_moved = $start->format($format) !== $local_start;
-		$end_moved   = $end->format($format) !== $local_end;
+		$elapsed += $minterval;
+		$start = maint_resolve_local_time($first_start + $elapsed, $zone);
+		$end   = maint_resolve_local_time($first_end + $elapsed, $zone);
+		$moved = $start['change'] !== null || $end['change'] !== null;
 
-		if ($start_moved) {
-			// The last clock change before the moved start is the end of the gap.
-			$changes = $zone->getTransitions($start->getTimestamp() - 86400, $start->getTimestamp()) ?: [];
-			$start   = $start->setTimestamp((int) (end($changes)['ts'] ?? $start->getTimestamp()));
+		$start_time = $start['change'] ?? $start['time'];
+		$end_time   = $end['time'];
+
+		if ($end_time <= $start_time || ($start['change'] !== null && $end['change'] !== null)) {
+			$end_time = $start_time + $length;
 		}
+	} while ($end_time <= $now);
 
-		if ($end <= $start || ($start_moved && $end_moved)) {
-			$end = $start->setTimestamp($start->getTimestamp() + $length);
-		}
-	} while ($end->getTimestamp() <= $now);
-
-	return ['start' => $start, 'end' => $end, 'moved' => $start_moved || $end_moved];
+	return [
+		'start' => (new DateTimeImmutable('@' . $start_time))->setTimezone($zone),
+		'end'   => (new DateTimeImmutable('@' . $end_time))->setTimezone($zone),
+		'moved' => $moved,
+	];
 }
 
 /**
- * Get the first moment with the given local date and time
+ * Find the moment that has the given local date and time
  *
- * A clock change in autumn repeats some local times. PHP uses the first one
- * when the change is an hour, but the second one when it is half an hour.
+ * Only the offsets of the zone are used. The choice that PHP makes for a
+ * repeated time differs between zones, and its list of clock changes differs
+ * between builds.
  *
- * @param string       $local Local date and time, 'Y-m-d H:i:s'
+ * @param int          $local Local date and time, as the Unix time that it would have in UTC
  * @param DateTimeZone $zone  Time zone of that time
  *
- * @return DateTimeImmutable The first moment, or a later local time when a clock change skips the given one
+ * @return array{time: int, change: int|null} The first such moment. When a clock change skips the local time: the moment
+ *                                            that is later by the skipped part, and the moment of the change
  */
-function maint_first_local_time(string $local, DateTimeZone $zone): DateTimeImmutable {
-	$time    = new DateTimeImmutable($local, $zone);
-	$before  = $zone->getOffset($time->modify('-1 day'));
-	$earlier = $time->setTimestamp($time->getTimestamp() + $time->getOffset() - $before);
+function maint_resolve_local_time(int $local, DateTimeZone $zone): array {
+	$offset = static fn (int $time): int => $zone->getOffset(new DateTimeImmutable('@' . $time));
+	$before = $offset($local - 86400);
+	$after  = $offset($local + 86400);
 
-	return $earlier < $time && $earlier->format('Y-m-d H:i:s') === $local ? $earlier : $time;
+	foreach ([$before, $after] as $candidate) {
+		if ($offset($local - $candidate) === $candidate) {
+			return ['time' => $local - $candidate, 'change' => null];
+		}
+	}
+
+	// The change lies between the two readings of the skipped time.
+	$low  = $local - $after;
+	$high = $local - $before;
+
+	while ($high - $low > 1) {
+		$middle = intdiv($low + $high, 2);
+
+		if ($offset($middle) === $before) {
+			$low = $middle;
+		} else {
+			$high = $middle;
+		}
+	}
+
+	return ['time' => $local - $before, 'change' => $high];
 }
 
 /**
- * Check whether a submitted date and time is skipped by a clock change
+ * Read a submitted date and time in the current time zone
  *
- * PHP reads such a time as a later one, so the time that the user entered would
- * be lost.
+ * @param string $value Submitted date and time
  *
- * @param string $value Date and time in the current time zone
- *
- * @return bool True when that local time does not exist
+ * @return array{time: int|false, skipped: bool} False for a value that is not a date; skipped when a clock change skips that
+ *                                               local time, so that it cannot be stored
  */
-function maint_time_is_skipped(string $value): bool {
+function maint_parse_time(string $value): array {
 	$time  = strtotime($value);
 	$parts = date_parse($value);
 
-	// Only a plain date can be compared with the result.
+	// Other forms, such as a time with its own zone, name a moment and not a local time.
 	if ($time === false || $parts['year'] === false || $parts['is_localtime'] || isset($parts['relative'])) {
-		return false;
+		return ['time' => $time, 'skipped' => false];
 	}
 
-	return date('H:i', $time) !== sprintf('%02d:%02d', (int) $parts['hour'], (int) $parts['minute']);
+	// gmmktime() counts 24:00 as the start of the next day, as strtotime() does.
+	$local    = (int) gmmktime((int) $parts['hour'], (int) $parts['minute'], (int) $parts['second'], (int) $parts['month'], (int) $parts['day'], $parts['year']);
+	$resolved = maint_resolve_local_time($local, new DateTimeZone(date_default_timezone_get()));
+
+	return ['time' => $resolved['time'], 'skipped' => $resolved['change'] !== null];
 }
 
 /**

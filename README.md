@@ -76,12 +76,17 @@ change. On that day only:
 - A window that lies in that hour keeps its length. 02:00 to 03:00 runs from
   03:00 to 04:00.
 
-In autumn, one hour comes twice. A window that starts in that hour starts the
-first time.
+In autumn, one hour comes twice. A window that starts or ends in that hour uses
+the first of the two. A window that starts before the repeated hour is over and
+ends after it is one hour longer on that day, because it keeps its local times.
+
+Some places change by half an hour. The same rules apply to that half hour.
 
 The first window of a schedule cannot start or end at a time that does not
 exist, because the plugin then cannot store the time that you entered. The page
-refuses it and names the time. Select another date for the first window.
+refuses it and names the time. Select another date for the first window. The
+same applies to a date that a time zone skipped, such as 30 December 2011 in
+Samoa.
 
 Version 2.0.1 and earlier stored the moved time, so all later windows stayed
 moved. The original times are not stored, so an upgrade cannot restore them.
