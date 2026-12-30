@@ -62,6 +62,35 @@ function maint_test_poll_windows(string $zone, string $start, string $end, int $
 	return $windows;
 }
 
+/**
+ * Read the cases of tests/fixtures/recurring-windows.txt.
+ *
+ * @return array<string, array{string, string, string, int, string, string, array<int, string>}> Arguments of
+ *                       maint_test_poll_windows() and the expected windows, by the name of the case
+ */
+function maint_test_window_cases(): array {
+	$cases = [];
+	$name  = '';
+
+	foreach (file(__DIR__ . '/../fixtures/recurring-windows.txt', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+		if ($line[0] === '#') {
+			continue;
+		}
+
+		if ($line[0] === ' ') {
+			$cases[$name][6][] = trim($line);
+
+			continue;
+		}
+
+		[$name, $zone, $window, $days, $polled] = explode(' | ', $line);
+
+		$cases[$name] = [$zone, ...explode(' - ', $window), (int) $days * 86400, ...explode(' - ', $polled), []];
+	}
+
+	return $cases;
+}
+
 beforeEach(function () {
 	$this->loadPluginSource('includes/functions.php');
 
@@ -267,52 +296,7 @@ describe('plugin_maint_check_schedule recurring schedules', function () {
 describe('plugin_maint_check_schedule across clock changes', function () {
 	it('keeps the local start and end of a recurring window', function (string $zone, string $start, string $end, int $interval, string $from, string $to, array $expected) {
 		expect(maint_test_poll_windows($zone, $start, $end, $interval, $from, $to))->toBe($expected);
-	})->with([
-		'spring, window is the skipped hour' => ['America/New_York', '2026-03-06 02:00', '2026-03-06 03:00', 86400, '2026-03-07 00:00', '2026-03-10 12:00',
-			['03-07 02:00 - 03-07 03:00', '03-08 03:00 - 03-08 04:00', '03-09 02:00 - 03-09 03:00', '03-10 02:00 - 03-10 03:00']],
-		'spring, start in the skipped hour' => ['America/New_York', '2026-03-06 02:00', '2026-03-06 04:00', 86400, '2026-03-07 00:00', '2026-03-10 12:00',
-			['03-07 02:00 - 03-07 04:00', '03-08 03:00 - 03-08 04:00', '03-09 02:00 - 03-09 04:00', '03-10 02:00 - 03-10 04:00']],
-		'spring, end in the skipped hour' => ['America/New_York', '2026-03-06 01:00', '2026-03-06 02:30', 86400, '2026-03-07 00:00', '2026-03-09 12:00',
-			['03-07 01:00 - 03-07 02:30', '03-08 01:00 - 03-08 03:30', '03-09 01:00 - 03-09 02:30']],
-		'spring, end at the end of the skipped hour' => ['America/New_York', '2026-03-06 02:30', '2026-03-06 03:00', 86400, '2026-03-07 00:00', '2026-03-09 12:00',
-			['03-07 02:30 - 03-07 03:00', '03-08 03:00 - 03-08 03:30', '03-09 02:30 - 03-09 03:00']],
-		'spring, start in the middle of the skipped hour' => ['America/New_York', '2026-03-06 02:30', '2026-03-06 03:45', 86400, '2026-03-07 00:00', '2026-03-09 12:00',
-			['03-07 02:30 - 03-07 03:45', '03-08 03:00 - 03-08 03:45', '03-09 02:30 - 03-09 03:45']],
-		'spring, start near the end of the skipped hour' => ['America/New_York', '2026-03-06 02:55', '2026-03-06 04:00', 86400, '2026-03-07 00:00', '2026-03-09 12:00',
-			['03-07 02:55 - 03-07 04:00', '03-08 03:00 - 03-08 04:00', '03-09 02:55 - 03-09 04:00']],
-		'spring, start and end in the skipped hour' => ['America/New_York', '2026-03-06 02:15', '2026-03-06 02:45', 86400, '2026-03-07 00:00', '2026-03-09 12:00',
-			['03-07 02:15 - 03-07 02:45', '03-08 03:00 - 03-08 03:30', '03-09 02:15 - 03-09 02:45']],
-		'spring, start in the skipped half hour, Lord Howe' => ['Australia/Lord_Howe', '2026-10-02 02:15', '2026-10-02 03:00', 86400, '2026-10-03 00:00', '2026-10-05 12:00',
-			['10-03 02:15 - 10-03 03:00', '10-04 02:30 - 10-04 03:00', '10-05 02:15 - 10-05 03:00']],
-		'spring, start and end in the skipped half hour, Lord Howe' => ['Australia/Lord_Howe', '2026-10-02 02:05', '2026-10-02 02:25', 86400, '2026-10-03 00:00', '2026-10-05 12:00',
-			['10-03 02:05 - 10-03 02:25', '10-04 02:30 - 10-04 02:50', '10-05 02:05 - 10-05 02:25']],
-		'autumn, half hour change, Lord Howe' => ['Australia/Lord_Howe', '2026-04-03 01:15', '2026-04-03 02:30', 86400, '2026-04-04 00:00', '2026-04-06 12:00',
-			['04-04 01:15 - 04-04 02:30', '04-05 01:15 - 04-05 02:30', '04-06 01:15 - 04-06 02:30']],
-		'autumn, first window on the day of the change' => ['America/New_York', '2026-11-01 01:30', '2026-11-01 03:00', 86400, '2026-11-01 00:00', '2026-11-03 12:00',
-			['11-01 01:30 - 11-01 03:00', '11-02 01:30 - 11-02 03:00', '11-03 01:30 - 11-03 03:00']],
-		'autumn, first window on the day of the change, Lord Howe' => ['Australia/Lord_Howe', '2026-04-05 01:45', '2026-04-05 03:00', 86400, '2026-04-05 00:00', '2026-04-07 12:00',
-			['04-05 01:45 - 04-05 03:00', '04-06 01:45 - 04-06 03:00', '04-07 01:45 - 04-07 03:00']],
-		'spring, over midnight' => ['America/New_York', '2026-03-05 23:00', '2026-03-06 02:30', 86400, '2026-03-06 12:00', '2026-03-09 12:00',
-			['03-06 23:00 - 03-07 02:30', '03-07 23:00 - 03-08 03:30', '03-08 23:00 - 03-09 02:30']],
-		'spring, London' => ['Europe/London', '2026-03-27 01:00', '2026-03-27 02:00', 86400, '2026-03-28 00:00', '2026-03-30 12:00',
-			['03-28 01:00 - 03-28 02:00', '03-29 02:00 - 03-29 03:00', '03-30 01:00 - 03-30 02:00']],
-		'spring, weekly, Berlin' => ['Europe/Berlin', '2026-03-15 02:00', '2026-03-15 03:00', 604800, '2026-03-16 00:00', '2026-04-05 12:00',
-			['03-22 02:00 - 03-22 03:00', '03-29 03:00 - 03-29 04:00', '04-05 02:00 - 04-05 03:00']],
-		'spring, every two weeks' => ['America/New_York', '2026-02-22 02:00', '2026-02-22 04:00', 1209600, '2026-02-23 00:00', '2026-04-05 12:00',
-			['03-08 03:00 - 03-08 04:00', '03-22 02:00 - 03-22 04:00', '04-05 02:00 - 04-05 04:00']],
-		'spring, half hour change, Lord Howe' => ['Australia/Lord_Howe', '2026-10-02 02:00', '2026-10-02 03:00', 86400, '2026-10-03 00:00', '2026-10-05 12:00',
-			['10-03 02:00 - 10-03 03:00', '10-04 02:30 - 10-04 03:00', '10-05 02:00 - 10-05 03:00']],
-		'spring, midnight skipped, Santiago' => ['America/Santiago', '2026-09-04 00:00', '2026-09-04 01:00', 86400, '2026-09-04 12:00', '2026-09-07 12:00',
-			['09-05 00:00 - 09-05 01:00', '09-06 01:00 - 09-06 02:00', '09-07 00:00 - 09-07 01:00']],
-		'autumn, start in the repeated hour' => ['America/New_York', '2026-10-30 01:30', '2026-10-30 03:00', 86400, '2026-10-31 00:00', '2026-11-02 12:00',
-			['10-31 01:30 - 10-31 03:00', '11-01 01:30 - 11-01 03:00', '11-02 01:30 - 11-02 03:00']],
-		'autumn, over midnight' => ['America/New_York', '2026-10-30 23:00', '2026-10-31 04:00', 86400, '2026-10-31 12:00', '2026-11-03 12:00',
-			['10-31 23:00 - 11-01 04:00', '11-01 23:00 - 11-02 04:00', '11-02 23:00 - 11-03 04:00']],
-		'autumn, weekly, Berlin' => ['Europe/Berlin', '2026-10-11 02:00', '2026-10-11 03:00', 604800, '2026-10-12 00:00', '2026-11-01 12:00',
-			['10-18 02:00 - 10-18 03:00', '10-25 02:00 - 10-25 03:00', '11-01 02:00 - 11-01 03:00']],
-		'no clock change' => ['America/Phoenix', '2026-03-06 02:00', '2026-03-06 03:00', 86400, '2026-03-07 00:00', '2026-03-09 12:00',
-			['03-07 02:00 - 03-07 03:00', '03-08 02:00 - 03-08 03:00', '03-09 02:00 - 03-09 03:00']],
-	]);
+	})->with(maint_test_window_cases());
 
 	it('opens the repeated hour once and for its full length in autumn', function () {
 		date_default_timezone_set('America/New_York');
