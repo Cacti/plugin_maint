@@ -63,6 +63,51 @@ Devices in maintenance without editing a schedule.
 Other plugins can ask whether a Device is in maintenance through the
 `is_device_in_maintenance` hook, which this plugin implements.
 
+### Recurring schedules and clock changes
+
+A recurring schedule keeps its local start and end time when daylight saving
+time starts or ends. In spring, one hour does not exist on the day of the
+change. On that day only:
+
+- A start in that hour moves to the end of the hour. A daily window from 02:30 to
+  03:45 runs from 03:00 to 03:45.
+- An end in that hour moves one hour later. 01:00 to 02:30 runs from 01:00 to
+  03:30.
+- A window that lies in that hour keeps its length. 02:00 to 03:00 runs from
+  03:00 to 04:00.
+
+In autumn, one hour comes twice. A window that starts in that hour starts the
+first time.
+
+The first window of a schedule cannot start or end at a time that does not
+exist, because the plugin then cannot store the time that you entered. The page
+refuses it and names the time. Select another date for the first window.
+
+Version 2.0.1 and earlier stored the moved time, so all later windows stayed
+moved. The original times are not stored, so an upgrade cannot restore them.
+Check your recurring schedules once after the upgrade:
+
+1. Open **Management -> Maintenance Schedules**.
+2. Compare **Start** and **End** of each recurring schedule with the times that
+   you planned. Look for a start or end that is one hour late, and for a start
+   that is the same as the end.
+3. Edit each wrong schedule, set the start and end again, and save it.
+
+This query lists the recurring schedules with the shortest first. A length of 0
+minutes or less means that the schedule was never active after the change. The
+times are in the time zone of the database session:
+
+```sql
+SELECT id, name, FROM_UNIXTIME(stime) AS start, FROM_UNIXTIME(etime) AS end,
+    (etime - stime) / 60 AS minutes
+FROM plugin_maint_schedules
+WHERE mtype = 2
+ORDER BY minutes, name;
+```
+
+The plugin also writes a warning to the Cacti log when it advances a recurring
+schedule that does not end after its start.
+
 ## Possible Bugs
 
 If you find a problem, let us know! [Report a bug!](http://cacti.net/bugs.php)

@@ -1,5 +1,10 @@
 # ChangeLog
 
+--- develop ---
+
+* issue#117: Keep the start and end time of recurring schedules across clock changes. When a window started or ended in the hour that daylight saving time skips, the shifted time was stored and every later window was one hour late, shorter, or empty. Now only the window on the day of the change moves, and it starts at the end of the skipped hour. Schedules that were already shifted cannot be corrected automatically, because the original times are not stored: check the start and end of your recurring schedules once after the upgrade (see "Recurring schedules and clock changes" in the README). A recurring schedule that does not end after its start is now reported in the Cacti log
+* issue#117: Advance recurring schedules in the time zone of the server when a page is shown in the time zone of the browser, and keep a recurring schedule active at the moment one window ends and the next one starts
+
 --- 2.0.1 ---
 
 * issue#110: Declare the PHP version the plugin needs: `INFO` now says `php = 8.0` (the plugin calls `str_starts_with()`, which PHP 8.0 added; nothing in it needs a later PHP), and `setup.php` refuses to install, upgrade or enable the plugin on an older PHP, with a translated message in the Cacti log instead of an undefined-function error, as Thold does
