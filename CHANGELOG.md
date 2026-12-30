@@ -6,6 +6,8 @@
 * issue#117: Advance recurring schedules in the time zone of the server when a page is shown in the time zone of the browser, and keep a recurring schedule active at the moment one window ends and the next one starts
 * issue#117: Refuse a start or end that does not exist because the clocks go forward at that time, and name it in the message. It was saved as a later time, which a recurring schedule then kept for all windows
 * issue#117: Refuse to save a schedule whose start or end is empty or is not a date; an unreadable start was saved as 1970, which put the devices in maintenance at once
+* issue#117: Show the devices, WebSeer URLs and Servcheck tests of a schedule when it also holds an object of another type with the same id; the list was empty, or showed objects as part of the schedule that were not
+* issue#117: Count the linked WebSeer URLs and Servcheck tests correctly, so that every page of the list can be opened
 
 --- 2.0.1 ---
 
