@@ -4,6 +4,8 @@
 
 * issue#117: Keep the start and end time of recurring schedules across clock changes. When a window started or ended in the hour that daylight saving time skips, the shifted time was stored and every later window was one hour late, shorter, or empty. Now only the window on the day of the change moves, and it starts at the end of the skipped hour. Schedules that were already shifted cannot be corrected automatically, because the original times are not stored: check the start and end of your recurring schedules once after the upgrade (see "Recurring schedules and clock changes" in the README). A recurring schedule that does not end after its start is now reported in the Cacti log
 * issue#117: Advance recurring schedules in the time zone of the server when a page is shown in the time zone of the browser, and keep a recurring schedule active at the moment one window ends and the next one starts
+* issue#117: Refuse a start or end that does not exist because the clocks go forward at that time, and name it in the message. It was saved as a later time, which a recurring schedule then kept for all windows
+* issue#117: Refuse to save a schedule whose start or end is empty or is not a date; an unreadable start was saved as 1970, which put the devices in maintenance at once
 
 --- 2.0.1 ---
 

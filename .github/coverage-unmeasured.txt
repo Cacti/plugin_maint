@@ -1,0 +1,3 @@
+# Web entry point: it needs a Cacti session, so the HTTP tests in tests/integration
+# run it through a web server and it is never in the coverage report of the unit process.
+maint.php

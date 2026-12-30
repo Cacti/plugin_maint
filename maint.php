@@ -233,8 +233,14 @@ function form_save(): void {
 			$save['minterval'] = 0;
 		}
 
+		$skipped = array_filter([get_nfilter_request_var('stime'), get_nfilter_request_var('etime')], 'maint_time_is_skipped');
+
 		// raise_message() does not mark the request as failed, so skip the save here.
-		if ($save['stime'] >= $save['etime'] || !maint_valid_schedule_timing($save['mtype'], $save['minterval'])) {
+		// strtotime() returns false for a date that is empty or that it cannot read.
+		if (cacti_sizeof($skipped)) {
+			// Only the moment is stored, so the entered time would be lost for all later windows.
+			raise_message('maint_skipped_time', __('Save Failed. %s does not exist, because the clocks go forward at that time. Select another date for the first window, or a time after the change.', html_escape(reset($skipped)), 'maint'), MESSAGE_LEVEL_ERROR);
+		} elseif ($save['stime'] === false || $save['etime'] === false || $save['stime'] >= $save['etime'] || !maint_valid_schedule_timing($save['mtype'], $save['minterval'])) {
 			raise_message(2);
 		} elseif (!is_error_message()) {
 			$id = sql_save($save, 'plugin_maint_schedules');

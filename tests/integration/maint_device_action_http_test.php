@@ -613,4 +613,53 @@ describe('schedule management over HTTP', function () {
 		'unknown type'      => ['3', '86400', '2000-01-01 01:00'],
 		'end before start'  => ['1', '0', '1999-12-31 23:00'],
 	]);
+
+	it('refuses a schedule with a start or end that is not a date', function (string $stime, string $etime) {
+		$client = maint_e2e_client('e2e_maint_admin');
+
+		$client->postTo('/plugins/maint/maint.php', [
+			'action'         => 'save',
+			'save_component' => '1',
+			'id'             => '0',
+			'name'           => 'e2e-maint-invalid-save',
+			'mtype'          => '1',
+			'minterval'      => '0',
+			'enabled'        => 'on',
+			'stime'          => $stime,
+			'etime'          => $etime,
+		]);
+
+		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-invalid-save']))->toBe(0);
+		expect($client->request('GET', '/plugins/maint/maint.php')['body'])->toContain('Save Failed');
+	})->with([
+		'empty start'        => ['', '2099-01-01 00:00'],
+		'unreadable start'   => ['31.12.2026 25:00', '2099-01-01 00:00'],
+		'month 13'           => ['2026-13-01 10:00', '2099-01-01 00:00'],
+		'empty end'          => ['2000-01-01 00:00', ''],
+		'both empty'         => ['', ''],
+	]);
+
+	it('refuses a time that the clock change skips, and says why', function (string $mtype, string $stime, string $etime, string $skipped) {
+		$client = maint_e2e_client('e2e_maint_admin');
+
+		$client->postTo('/plugins/maint/maint.php', [
+			'action'         => 'save',
+			'save_component' => '1',
+			'id'             => '0',
+			'name'           => 'e2e-maint-invalid-save',
+			'mtype'          => $mtype,
+			'minterval'      => $mtype === '2' ? '86400' : '0',
+			'enabled'        => 'on',
+			'stime'          => $stime,
+			'etime'          => $etime,
+		]);
+
+		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-invalid-save']))->toBe(0);
+		expect($client->request('GET', '/plugins/maint/maint.php')['body'])->toContain($skipped . ' does not exist, because the clocks go forward');
+	})->with([
+		'recurring, start'         => ['2', '2030-03-10 02:00', '2030-03-10 04:00', '2030-03-10 02:00'],
+		'recurring, skipped hour'  => ['2', '2030-03-10 02:00', '2030-03-10 03:00', '2030-03-10 02:00'],
+		'recurring, end'           => ['2', '2030-03-10 01:00', '2030-03-10 02:30', '2030-03-10 02:30'],
+		'one time, start'          => ['1', '2030-03-10 02:30', '2030-03-10 03:45', '2030-03-10 02:30'],
+	]);
 });
