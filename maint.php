@@ -219,8 +219,10 @@ function form_save(): void {
 		$save['id']        = get_nfilter_request_var('id');
 		$save['name']      = get_nfilter_request_var('name');
 		$save['mtype']     = (int) get_nfilter_request_var('mtype');
-		$save['stime']     = strtotime(get_nfilter_request_var('stime'));
-		$save['etime']     = strtotime(get_nfilter_request_var('etime'));
+		$stime             = maint_parse_time(get_nfilter_request_var('stime'));
+		$etime             = maint_parse_time(get_nfilter_request_var('etime'));
+		$save['stime']     = $stime['time'];
+		$save['etime']     = $etime['time'];
 		$save['minterval'] = (int) get_nfilter_request_var('minterval');
 
 		if (isset_request_var('enabled')) {
@@ -234,7 +236,11 @@ function form_save(): void {
 		}
 
 		// raise_message() does not mark the request as failed, so skip the save here.
-		if ($save['stime'] >= $save['etime'] || !maint_valid_schedule_timing($save['mtype'], $save['minterval'])) {
+		// The time is false for a date that is empty or that cannot be read.
+		if ($stime['skipped'] || $etime['skipped']) {
+			// Only the moment is stored, so the entered time would be lost for all later windows.
+			raise_message('maint_skipped_time', __('Save Failed. %s does not exist, because the clocks go forward at that time. Select another date for the first window, or a time after the change.', html_escape(get_nfilter_request_var($stime['skipped'] ? 'stime' : 'etime')), 'maint'), MESSAGE_LEVEL_ERROR);
+		} elseif ($save['stime'] === false || $save['etime'] === false || $save['stime'] >= $save['etime'] || !maint_valid_schedule_timing($save['mtype'], $save['minterval'])) {
 			raise_message(2);
 		} elseif (!is_error_message()) {
 			$id = sql_save($save, 'plugin_maint_schedules');
@@ -1689,13 +1695,14 @@ function thold_hosts(string $header_label): void {
 	}
 
 	if ($schedule_created) {
-		$sql_params = array_merge([get_request_var('id')], $sql_where_params);
+		$sql_params = array_merge([MAINT_HOST_TYPE_HOSTS, get_request_var('id')], $sql_where_params);
 		$total_rows = db_fetch_cell_prepared("SELECT COUNT(DISTINCT h.id)
 			FROM host AS h
 			LEFT JOIN (SELECT DISTINCT host_id FROM thold_data) AS td
 			ON h.id = td.host_id
 			LEFT JOIN plugin_maint_hosts AS pmh
 			ON h.id = pmh.host
+			AND pmh.type = ?
 			AND pmh.schedule = ?
 			$sql_where",
 			$sql_params,
@@ -1709,7 +1716,7 @@ function thold_hosts(string $header_label): void {
 
 	if ($schedule_created) {
 		$sql_query = "SELECT h.*, pmh.type, gl.graphs, dl.data_sources, tholds,
-			(SELECT schedule FROM plugin_maint_hosts WHERE host=h.id AND schedule=?) AS associated
+			(SELECT schedule FROM plugin_maint_hosts WHERE type = ? AND host = h.id AND schedule = ?) AS associated
 			FROM host as h
 			LEFT JOIN (SELECT COUNT(id) AS tholds, host_id FROM thold_data GROUP BY host_id) AS td
 			ON td.host_id = h.id
@@ -1719,13 +1726,14 @@ function thold_hosts(string $header_label): void {
 			ON dl.host_id = h.id
 			LEFT JOIN plugin_maint_hosts AS pmh
 			ON pmh.host = h.id
+			AND pmh.type = ?
 			AND pmh.schedule = ?
 			$sql_where
 			GROUP BY h.id
 			$sql_order
 			$sql_limit";
 
-		$sql_params = array_merge([get_request_var('id'), get_request_var('id')], $sql_where_params);
+		$sql_params = array_merge([MAINT_HOST_TYPE_HOSTS, get_request_var('id'), MAINT_HOST_TYPE_HOSTS, get_request_var('id')], $sql_where_params);
 		$hosts      = db_fetch_assoc_prepared($sql_query, $sql_params);
 	} else {
 		$hosts = [];
@@ -2005,7 +2013,7 @@ function webseer_urls(string $header_label): void {
 	}
 
 	if ($schedule_created) {
-		$sql_params = array_merge([get_request_var('id'), MAINT_HOST_TYPE_WEBSEER], $sql_where_params);
+		$sql_params = array_merge([MAINT_HOST_TYPE_WEBSEER, get_request_var('id')], $sql_where_params);
 		$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
 			FROM plugin_webseer_urls AS u
 			LEFT JOIN plugin_maint_hosts AS pmh
@@ -2016,9 +2024,9 @@ function webseer_urls(string $header_label): void {
 			$sql_params,
 		);
 
-		$sql_params = array_merge([get_request_var('id'), MAINT_HOST_TYPE_WEBSEER, get_request_var('id')], $sql_where_params);
+		$sql_params = array_merge([MAINT_HOST_TYPE_WEBSEER, get_request_var('id'), MAINT_HOST_TYPE_WEBSEER, get_request_var('id')], $sql_where_params);
 		$sql_query  = "SELECT u.*,
-			(SELECT schedule FROM plugin_maint_hosts WHERE host = u.id AND schedule = ?) AS associated,
+			(SELECT schedule FROM plugin_maint_hosts WHERE type = ? AND host = u.id AND schedule = ?) AS associated,
 			pmh.type AS maint_type
 			FROM plugin_webseer_urls AS u
 			LEFT JOIN plugin_maint_hosts AS pmh
@@ -2292,7 +2300,7 @@ function servcheck_test(string $header_label): void {
 	}
 
 	if ($schedule_created) {
-		$sql_params = array_merge([get_request_var('id'), MAINT_HOST_TYPE_SERVCHECK], $sql_where_params);
+		$sql_params = array_merge([MAINT_HOST_TYPE_SERVCHECK, get_request_var('id')], $sql_where_params);
 		$total_rows = db_fetch_cell_prepared("SELECT COUNT(*)
 			FROM plugin_servcheck_test AS t
 			LEFT JOIN plugin_maint_hosts AS pmh
@@ -2303,9 +2311,9 @@ function servcheck_test(string $header_label): void {
 			$sql_params,
 		);
 
-		$sql_params = array_merge([get_request_var('id'), MAINT_HOST_TYPE_SERVCHECK, get_request_var('id')], $sql_where_params);
+		$sql_params = array_merge([MAINT_HOST_TYPE_SERVCHECK, get_request_var('id'), MAINT_HOST_TYPE_SERVCHECK, get_request_var('id')], $sql_where_params);
 		$sql_query  = "SELECT t.*,
-			(SELECT schedule FROM plugin_maint_hosts WHERE host = t.id AND schedule = ?) AS associated,
+			(SELECT schedule FROM plugin_maint_hosts WHERE type = ? AND host = t.id AND schedule = ?) AS associated,
 			pmh.type AS maint_type
 			FROM plugin_servcheck_test AS t
 			LEFT JOIN plugin_maint_hosts AS pmh

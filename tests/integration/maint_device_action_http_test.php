@@ -291,6 +291,36 @@ function maint_e2e_links(int $schedule): array {
 }
 
 /**
+ * Enables a companion plugin and creates its table, unless they already exist.
+ *
+ * maint.php shows a tab for each companion plugin that is enabled, and CI does
+ * not install them. The tables hold only the columns that the tabs read.
+ */
+function maint_e2e_make_companion(string $plugin, string $table, string $columns): void {
+	$undo = [];
+
+	if ((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_config WHERE directory = ? AND status = 1', [$plugin]) === 0) {
+		maint_e2e_exec('INSERT INTO plugin_config (directory, name, status) VALUES (?, ?, 1)', [$plugin, 'e2e-maint-' . $plugin]);
+		$undo[] = "DELETE FROM plugin_config WHERE name = 'e2e-maint-$plugin'";
+	}
+
+	if ((int) maint_e2e_cell('SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?', [$table]) === 0) {
+		maint_e2e_exec("CREATE TABLE $table ($columns) ENGINE=InnoDB");
+		$undo[] = "DROP TABLE $table";
+	}
+
+	$GLOBALS['__maint_e2e_undo'] = array_merge($GLOBALS['__maint_e2e_undo'] ?? [], $undo);
+}
+
+function maint_e2e_drop_companions(): void {
+	foreach ($GLOBALS['__maint_e2e_undo'] ?? [] as $sql) {
+		maint_e2e_exec($sql);
+	}
+
+	$GLOBALS['__maint_e2e_undo'] = [];
+}
+
+/**
  * Returns the logged-in client for a fixture user, logging in on first use.
  */
 function maint_e2e_client(string $user): MaintE2eClient {
@@ -612,5 +642,139 @@ describe('schedule management over HTTP', function () {
 		'hourly recurrence' => ['2', '3600', '2000-01-01 01:00'],
 		'unknown type'      => ['3', '86400', '2000-01-01 01:00'],
 		'end before start'  => ['1', '0', '1999-12-31 23:00'],
+	]);
+
+	it('refuses a schedule with a start or end that is not a date', function (string $stime, string $etime) {
+		$client = maint_e2e_client('e2e_maint_admin');
+
+		$client->postTo('/plugins/maint/maint.php', [
+			'action'         => 'save',
+			'save_component' => '1',
+			'id'             => '0',
+			'name'           => 'e2e-maint-invalid-save',
+			'mtype'          => '1',
+			'minterval'      => '0',
+			'enabled'        => 'on',
+			'stime'          => $stime,
+			'etime'          => $etime,
+		]);
+
+		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-invalid-save']))->toBe(0);
+		expect($client->request('GET', '/plugins/maint/maint.php')['body'])->toContain('Save Failed');
+	})->with([
+		'empty start'        => ['', '2099-01-01 00:00'],
+		'unreadable start'   => ['31.12.2026 25:00', '2099-01-01 00:00'],
+		'month 13'           => ['2026-13-01 10:00', '2099-01-01 00:00'],
+		'empty end'          => ['2000-01-01 00:00', ''],
+		'both empty'         => ['', ''],
+	]);
+
+	it('refuses a time that the clock change skips, and says why', function (string $mtype, string $stime, string $etime, string $skipped) {
+		$client = maint_e2e_client('e2e_maint_admin');
+
+		$client->postTo('/plugins/maint/maint.php', [
+			'action'         => 'save',
+			'save_component' => '1',
+			'id'             => '0',
+			'name'           => 'e2e-maint-invalid-save',
+			'mtype'          => $mtype,
+			'minterval'      => $mtype === '2' ? '86400' : '0',
+			'enabled'        => 'on',
+			'stime'          => $stime,
+			'etime'          => $etime,
+		]);
+
+		expect((int) maint_e2e_cell('SELECT COUNT(*) FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-invalid-save']))->toBe(0);
+		expect($client->request('GET', '/plugins/maint/maint.php')['body'])->toContain($skipped . ' does not exist, because the clocks go forward');
+	})->with([
+		'recurring, start'         => ['2', '2030-03-10 02:00', '2030-03-10 04:00', '2030-03-10 02:00'],
+		'recurring, skipped hour'  => ['2', '2030-03-10 02:00', '2030-03-10 03:00', '2030-03-10 02:00'],
+		'recurring, end'           => ['2', '2030-03-10 01:00', '2030-03-10 02:30', '2030-03-10 02:30'],
+		'one time, start'          => ['1', '2030-03-10 02:30', '2030-03-10 03:45', '2030-03-10 02:30'],
+	]);
+
+	it('saves an end of 24:00 as the start of the next day', function () {
+		$client = maint_e2e_client('e2e_maint_admin');
+
+		$client->postTo('/plugins/maint/maint.php', [
+			'action'         => 'save',
+			'save_component' => '1',
+			'id'             => '0',
+			'name'           => 'e2e-maint-invalid-save',
+			'mtype'          => '2',
+			'minterval'      => '86400',
+			'enabled'        => 'on',
+			'stime'          => '2030-03-10 22:00',
+			'etime'          => '2030-03-10 24:00',
+		]);
+
+		expect((int) maint_e2e_cell('SELECT etime - stime FROM plugin_maint_schedules WHERE name = ?', ['e2e-maint-invalid-save']))->toBe(7200);
+	});
+});
+
+describe('association tabs over HTTP', function () {
+	beforeEach(function () {
+		maint_e2e_make_companion('thold', 'thold_data', 'id INT AUTO_INCREMENT PRIMARY KEY, host_id INT NOT NULL');
+		maint_e2e_make_companion('webseer', 'plugin_webseer_urls', "id INT AUTO_INCREMENT PRIMARY KEY, enabled CHAR(2) NOT NULL DEFAULT 'on', display_name VARCHAR(64) NOT NULL, url VARCHAR(255) NOT NULL DEFAULT '', ip VARCHAR(60) NOT NULL DEFAULT ''");
+		maint_e2e_make_companion('servcheck', 'plugin_servcheck_test', "id INT AUTO_INCREMENT PRIMARY KEY, enabled CHAR(2) NOT NULL DEFAULT 'on', name VARCHAR(64) NOT NULL, hostname VARCHAR(255) NOT NULL DEFAULT '', path VARCHAR(255) NOT NULL DEFAULT ''");
+
+		$this->schedule = maint_e2e_make_schedule('e2e-maint-tabs');
+		$this->tab      = function (string $tab, string $query = '') {
+			$client = maint_e2e_client('e2e_maint_admin');
+			$url    = "/plugins/maint/maint.php?action=edit&tab=$tab&id={$this->schedule}";
+
+			// The filters of the last request stay in the session, and clear=true ignores the rest of the query.
+			$client->request('GET', $url . '&clear=true');
+
+			return $client->request('GET', $url . $query)['body'];
+		};
+	});
+
+	afterEach(function () {
+		if (maint_e2e_config() !== null) {
+			maint_e2e_exec("DELETE FROM plugin_webseer_urls WHERE display_name LIKE 'e2e-maint-%'");
+			maint_e2e_exec("DELETE FROM plugin_servcheck_test WHERE name LIKE 'e2e-maint-%'");
+			maint_e2e_drop_companions();
+		}
+	});
+
+	it('lists an object when objects of other types with the same id are linked', function (string $tab, int $type, string $insert, string $label) {
+		$id = $this->host;
+
+		if ($insert !== '') {
+			maint_e2e_exec($insert, [$id, 'e2e-maint-item']);
+		}
+
+		foreach ([1, 2, 3] as $linked) {
+			maint_e2e_exec('INSERT INTO plugin_maint_hosts (type, host, schedule) VALUES (?, ?, ?)', [$linked, $id, $this->schedule]);
+		}
+
+		expect(($this->tab)($tab))->toContain('Current Schedule')->toContain($label);
+
+		// With only the other types linked, the object is not in this schedule.
+		maint_e2e_exec('DELETE FROM plugin_maint_hosts WHERE schedule = ? AND type = ?', [$this->schedule, $type]);
+
+		expect(($this->tab)($tab, '&associated=false&rows=5000'))->toContain($label)->not->toContain('Current Schedule');
+		expect(($this->tab)($tab))->not->toContain('Current Schedule');
+	})->with([
+		'devices'   => ['hosts', 1, '', 'e2e-maint-a'],
+		'webseer'   => ['webseer', 2, 'INSERT INTO plugin_webseer_urls (id, display_name) VALUES (?, ?)', 'e2e-maint-item'],
+		'servcheck' => ['servcheck', 3, 'INSERT INTO plugin_servcheck_test (id, name) VALUES (?, ?)', 'e2e-maint-item'],
+	]);
+
+	it('offers every page of the linked objects', function (string $tab, int $type, string $table, string $column) {
+		for ($i = 1; $i <= 12; $i++) {
+			maint_e2e_exec("INSERT INTO $table ($column) VALUES (?)", [sprintf('e2e-maint-item-%02d', $i)]);
+			maint_e2e_exec("INSERT INTO plugin_maint_hosts (type, host, schedule) SELECT ?, MAX(id), ? FROM $table", [$type, $this->schedule]);
+		}
+
+		$first  = ($this->tab)($tab, '&rows=10');
+		$second = maint_e2e_client('e2e_maint_admin')->request('GET', "/plugins/maint/maint.php?action=edit&tab=$tab&id={$this->schedule}&page=2")['body'];
+
+		expect($first)->toContain('1 to 10 of 12')->toContain('e2e-maint-item-10')->not->toContain('e2e-maint-item-11');
+		expect($second)->toContain('e2e-maint-item-11')->toContain('e2e-maint-item-12');
+	})->with([
+		'webseer'   => ['webseer', 2, 'plugin_webseer_urls', 'display_name'],
+		'servcheck' => ['servcheck', 3, 'plugin_servcheck_test', 'name'],
 	]);
 });

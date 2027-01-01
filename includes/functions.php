@@ -138,7 +138,7 @@ function plugin_maint_check_schedule(int $schedule, ?int $now = null): bool {
 				break;
 			case 2: // Recurring
 				// past, calculate next
-				if ($sc['etime'] < $t) {
+				if ($sc['etime'] <= $t) {
 					// minterval=0 would produce a zero-duration DateInterval and loop forever;
 					// a non-whole-day minterval produces a fractional 'PxD' spec that DateInterval
 					// rejects with an uncaught exception (FIND-004)
@@ -149,29 +149,28 @@ function plugin_maint_check_schedule(int $schedule, ?int $now = null): bool {
 						return false;
 					}
 
-					// convert start and end to local so that hour stays same for add days across daylight saving time change
-					$starttimelocal = (new DateTime('@' . strval($sc['stime'])))->setTimezone(new DateTimeZone(date_default_timezone_get()));
-					$endtimelocal   = (new DateTime('@' . strval($sc['etime'])))->setTimezone(new DateTimeZone(date_default_timezone_get()));
-					$nowtime        = new DateTime('@' . strval($t));
-					// add interval days
-					$addday = new DateInterval('P' . strval($sc['minterval'] / 86400) . 'D');
+					$window      = maint_next_window((int) $sc['stime'], (int) $sc['etime'], (int) $sc['minterval'], $t, maint_schedule_timezone());
+					$sc['stime'] = $window['start']->getTimestamp();
+					$sc['etime'] = $window['end']->getTimestamp();
 
-					while ($endtimelocal < $nowtime) {
-						$starttimelocal = $starttimelocal->add($addday);
-						$endtimelocal   = $endtimelocal->add($addday);
+					// A window that a clock change moved is valid for one day only. Storing it would
+					// move every later window too, so the stored one stays until the next regular window.
+					if (!$window['moved']) {
+						db_execute_prepared('UPDATE plugin_maint_schedules
+							SET stime = ?, etime = ?
+							WHERE id = ?',
+							[$sc['stime'], $sc['etime'], $schedule],
+						);
+
+						if ($sc['stime'] >= $sc['etime']) {
+							cacti_log('WARNING: Maintenance schedule "' . $sc['name'] . '" (ID ' . $schedule . ') does not end after its start'
+								. ' and is never active. Edit the schedule and set its start and end again.', false, 'MAINT');
+						} else {
+							// format yyyy-mm-dd hh:mm
+							cacti_log('INFO: Maintenance schedule "' . $sc['name'] . '" Next start ' . $window['start']->format('Y-m-d H:i')
+								. ' End ' . $window['end']->format('Y-m-d H:i'), false, 'MAINT');
+						}
 					}
-
-					$sc['stime'] = $starttimelocal->getTimestamp();
-					$sc['etime'] = $endtimelocal->getTimestamp();
-					// save next interval so not need to recalculate
-					db_execute_prepared('UPDATE plugin_maint_schedules
-						SET stime = ?, etime = ?
-						WHERE id = ?',
-						[$sc['stime'], $sc['etime'], $schedule],
-					);
-					// format yyyy-mm-dd hh:mm
-					cacti_log('INFO: Maintenance schedule "' . $sc['name'] . '" Next start ' . $starttimelocal->format('Y-m-d H:i')
-							   . ' End ' . $endtimelocal->format('Y-m-d H:i'), false, 'MAINT');
 				}
 
 				if ($t >= $sc['stime'] && $t < $sc['etime']) {
@@ -183,6 +182,138 @@ function plugin_maint_check_schedule(int $schedule, ?int $now = null): bool {
 	}
 
 	return false;
+}
+
+/**
+ * Find the first window of a recurring schedule that has not ended
+ *
+ * Every window is counted from the given one by whole days of local time, so
+ * the start and end keep their hour across a clock change. A clock change in
+ * spring skips some local times on its day. A start among them becomes the end
+ * of the gap, and an end among them moves by the size of the gap. A window that
+ * lies in the gap keeps its length. In autumn the first of two equal local
+ * times is used.
+ *
+ * @param int          $stime     Start of a past window, Unix time
+ * @param int          $etime     End of that window, Unix time
+ * @param int          $minterval Recurrence interval in seconds, a multiple of 86400
+ * @param int          $now       Current Unix time
+ * @param DateTimeZone $zone      Time zone of the schedule
+ *
+ * @return array{start: DateTimeImmutable, end: DateTimeImmutable, moved: bool} The window; moved when a clock change gave it other local times
+ */
+function maint_next_window(int $stime, int $etime, int $minterval, int $now, DateTimeZone $zone): array {
+	// Local date and time as the Unix time that it would have in UTC, so that adding days cannot meet a clock change.
+	$first_start = $stime + $zone->getOffset(new DateTimeImmutable('@' . $stime));
+	$first_end   = $etime + $zone->getOffset(new DateTimeImmutable('@' . $etime));
+	$elapsed     = 0;
+
+	// A window over the repeated hour can end at the local time at which it started.
+	$length = $first_end > $first_start ? $first_end - $first_start : max(0, $etime - $stime);
+
+	do {
+		$elapsed += $minterval;
+		$start = maint_resolve_local_time($first_start + $elapsed, $zone);
+		$end   = maint_resolve_local_time($first_end + $elapsed, $zone);
+		$moved = $start['change'] !== null || $end['change'] !== null;
+
+		$start_time = $start['change'] ?? $start['time'];
+		$end_time   = $end['time'];
+
+		if ($end_time <= $start_time || ($start['change'] !== null && $end['change'] !== null)) {
+			$end_time = $start_time + $length;
+		}
+	} while ($end_time <= $now);
+
+	return [
+		'start' => (new DateTimeImmutable('@' . $start_time))->setTimezone($zone),
+		'end'   => (new DateTimeImmutable('@' . $end_time))->setTimezone($zone),
+		'moved' => $moved,
+	];
+}
+
+/**
+ * Find the moment that has the given local date and time
+ *
+ * Only the offsets of the zone are used. The choice that PHP makes for a
+ * repeated time differs between zones, and its list of clock changes differs
+ * between builds.
+ *
+ * @param int          $local Local date and time, as the Unix time that it would have in UTC
+ * @param DateTimeZone $zone  Time zone of that time
+ *
+ * @return array{time: int, change: int|null} The first such moment. When a clock change skips the local time: the moment
+ *                                            that is later by the skipped part, and the moment of the change
+ */
+function maint_resolve_local_time(int $local, DateTimeZone $zone): array {
+	$offset = static fn (int $time): int => $zone->getOffset(new DateTimeImmutable('@' . $time));
+	$before = $offset($local - 86400);
+	$after  = $offset($local + 86400);
+
+	foreach ([$before, $after] as $candidate) {
+		if ($offset($local - $candidate) === $candidate) {
+			return ['time' => $local - $candidate, 'change' => null];
+		}
+	}
+
+	// The change lies between the two readings of the skipped time.
+	$low  = $local - $after;
+	$high = $local - $before;
+
+	while ($high - $low > 1) {
+		$middle = intdiv($low + $high, 2);
+
+		if ($offset($middle) === $before) {
+			$low = $middle;
+		} else {
+			$high = $middle;
+		}
+	}
+
+	return ['time' => $local - $before, 'change' => $high];
+}
+
+/**
+ * Read a submitted date and time in the current time zone
+ *
+ * @param string $value Submitted date and time
+ *
+ * @return array{time: int|false, skipped: bool} False for a value that is not a date; skipped when a clock change skips that
+ *                                               local time, so that it cannot be stored
+ */
+function maint_parse_time(string $value): array {
+	$time  = strtotime($value);
+	$parts = date_parse($value);
+
+	// Other forms, such as a time with its own zone, name a moment and not a local time.
+	if ($time === false || $parts['year'] === false || $parts['is_localtime'] || isset($parts['relative'])) {
+		return ['time' => $time, 'skipped' => false];
+	}
+
+	// gmmktime() counts 24:00 as the start of the next day, as strtotime() does.
+	$local    = (int) gmmktime((int) $parts['hour'], (int) $parts['minute'], (int) $parts['second'], (int) $parts['month'], (int) $parts['day'], $parts['year']);
+	$resolved = maint_resolve_local_time($local, new DateTimeZone(date_default_timezone_get()));
+
+	return ['time' => $resolved['time'], 'skipped' => $resolved['change'] !== null];
+}
+
+/**
+ * Get the time zone in which recurring schedules advance
+ *
+ * Cacti can show pages in the time zone of the browser, which it derives from
+ * an offset without the clock changes of the server. It keeps the time zone of
+ * the server in the session then.
+ *
+ * @return DateTimeZone The time zone of the server
+ */
+function maint_schedule_timezone(): DateTimeZone {
+	$zone = $_SESSION['sess_php_tz'] ?? '';
+
+	if (is_string($zone) && in_array($zone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
+		return new DateTimeZone($zone);
+	}
+
+	return new DateTimeZone(date_default_timezone_get());
 }
 
 /**
