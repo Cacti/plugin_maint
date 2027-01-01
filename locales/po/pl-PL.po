@@ -18,6 +18,11 @@ msgstr ""
 "Plural-Forms: nplurals=3; plural=n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2;\n"
 "X-Generator: Weblate 5.11.4\n"
 
+#: maint.php
+#, php-format
+msgid "Save Failed. %s does not exist, because the clocks go forward at that time. Select another date for the first window, or a time after the change."
+msgstr ""
+
 #: setup.php
 #, php-format
 msgid "ERROR: Maintenance requires PHP %s or later; this server runs PHP %s. Upgrade PHP before installing or enabling the plugin."
